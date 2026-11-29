@@ -13,7 +13,7 @@ description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .g
 |---|---|
 | [gp_reader.py](gp_reader.py) | 讀 GP 檔 → 統一的中間格式。.gp3/.gp4/.gp5 用 PyGuitarPro (已修好中文 utf-8 / gbk 編碼)；.gp (GP7/8) 自己解析 zip 裡的 `Content/score.gpif`。.gpx (GP6) 不支援，請使用者用 Guitar Pro 另存 .gp5 |
 | [gp2lick.py](gp2lick.py) | 中間格式 → LICK 資料 (連奏串、技巧、自動指法、逐拍表格、練習重點) → 頁面；`library` 整批 (`--extra` 課件、`--course` 課程分類、最後簡體轉繁體) |
-| [player.html](player.html) | 播放器頁面 (指板動畫、TAB 時間軸、逐拍表、合成吉他聲、節拍器、預備拍、循環；速度可輸入 BPM / ±1 ±5 / 原速 50~100% 按鈕，播放和測驗共用 `setBpm()`，每個 lick 的速度記在 localStorage `lickBpm`)。三種模式：內嵌單一 Lick (`window.LICK_EMBED`)、內嵌整個練習庫 (`window.LICK_LIB`)、讀旁邊的 `data/*.json` |
+| [player.html](player.html) | 播放器頁面 (指板動畫、TAB 時間軸、逐拍表、合成吉他聲、節拍器、預備拍、循環；速度可輸入 BPM / ±1 ±5 / 原速 50~100% 按鈕，播放和測驗共用 `setBpm()`，每個 lick 的速度記在 localStorage `lickBpm`；節拍器音量滑桿 `.clickVol` 0.5~4 倍 (`CLICK_VOL`，播放區和測驗區各一個、同步，存 `lickClickVol`；自我測試的 `CLICK_DEST` 不套用)；錯誤清單每行有「▶ 示範」(`play` 那一列) 和「🎧 我彈的」(播放 `TM.lastTake` 這次錄音，指板同步)，`errMark()` 在指板畫紅色虛線圈，測驗跑的時候不能回放)。三種模式：內嵌單一 Lick (`window.LICK_EMBED`)、內嵌整個練習庫 (`window.LICK_LIB`)、讀旁邊的 `data/*.json` |
 | [vocal2lib.py](vocal2lib.py) | ACG 歌曲 → **人聲練習庫** (男偽音女，音高 + 節奏)：抽人聲旋律軌 + GP5 歌詞 + 貝斯根音 → 樂句；加 4 組暖聲練習；輸出 `vocal_bundle.html`，見 F 節 |
 | [vocal_player.html](vocal_player.html) | 人聲練習播放器 (音高圖、合成人聲示範、移調、聲區著色、麥克風即時音高線 + 評分、音域測試、測驗連續 N 次) |
 | [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
@@ -98,7 +98,7 @@ python -X utf8 gp2lick.py library "D:/Guitar/ACG专题资料/ACG专题资料/按
   - 吉他音量中間、音色乾淨少殘響延遲；耳機插吉他 3.5 mm 孔 (零延遲監聽)，節拍器從手機喇叭；網頁監聽不用勾。
   - 校正：撥 8 下空弦 (喇叭聲不會進 USB，不能用「保持安靜」法)；校正值存在 `lickLatency` (與麥克風分開)。
   - 頁面：手機上選錄音介面時顯示 `#helpUsb` (USB 直插步驟)，電腦上顯示 `#helpIface` (SSL 步驟)，麥克風模式顯示 `#helpMic` (裡面也提示有 USB 的吉他改用直插)。
-  - **NUX MG-300 MKII** (使用者的 USB 綜合效果器，2026-11-30 加入；48 kHz，電腦用 USB-C、手機用 OTG，自己用 9V 變壓器供電)：說明 `#helpMg` 在「錄音介面／USB 直插」時電腦和手機都顯示。重點：機器上 GLOBAL SETTING → MIC & USB → USB AUDIO 的 **LOOPBACK 要 OFF** (不然節拍器被錄回去，校正也會錯)、MODE 用 NORMAL、IN / OUT 調錄音和播放音量；耳機插 MG-300 的 PHONES；音色要乾淨、關 Delay / Reverb。輸入名稱含 nux / mg-300 時聲道自動設「兩個混合」(`isMgDev()`，NORMAL 模式左右都是效果聲；使用者手動改過聲道就不再自動改 `TM.chSet`)。QuickTone 可以把 USB 路由改成 DRY OUT (DI + 效果聲同時錄)，說明書沒寫哪個聲道是乾淨 DI，請使用者切 Input 1 / 2 試。Windows 找不到裝置時裝 NUX 官網的驅動。**還沒實機測過**。
+  - **NUX MG-300 MKII** (使用者的 USB 綜合效果器，2026-11-30 加入；48 kHz，電腦用 USB-C、手機用 OTG，自己用 9V 變壓器供電)：說明 `#helpMg` 在「錄音介面／USB 直插」時電腦和手機都顯示。重點：機器上 GLOBAL SETTING → MIC & USB → USB AUDIO 的 **LOOPBACK 要 OFF** (不然節拍器被錄回去，校正也會錯)、MODE 用 NORMAL、IN / OUT 調錄音和播放音量；耳機插 MG-300 的 PHONES；音色要乾淨、關 Delay / Reverb。輸入名稱含 nux / mg-300 時聲道自動設「兩個混合」(`isMgDev()`，NORMAL 模式左右都是效果聲；使用者手動改過聲道就不再自動改 `TM.chSet`)。QuickTone 可以把 USB 路由改成 DRY OUT (DI + 效果聲同時錄)，說明書沒寫哪個聲道是乾淨 DI，請使用者切 Input 1 / 2 試。Windows 找不到裝置時裝 NUX 官網的驅動。**實測 (2026-11-30，Windows + Chrome，線上版)**：Windows 裡的裝置名稱是「麥克風 (2- NUX MG-300V2)」(會被 `/nux|mg-?300/` 自動選到)，連接成功、電平有反應 (一開始 -19 dBFS 偏小，請使用者調 USB AUDIO IN)，校正延遲 **28 ms**。判定準不準 (漏音 / 雜音 / 音高) 還沒回報；DRY OUT 哪個聲道是乾淨 DI 也還不知道。
   - 藍牙不用：HUSH X Pro 的 Bluetooth 是把手機音樂播進吉他，不是把吉他聲音傳出去，而且延遲不穩。不插電直接用手機麥克風收也行但很小聲 (實心琴身)，搥勾、泛音、悶音容易判漏音。
 - 流程：連接錄音介面／麥克風 → **校正延遲**（見下方）→ 調音器 → 選速度 → 練習（每次給回饋）或正式測驗（預備拍後連續循環，中間休息一小節）。
 - **速度**：測驗速度 = 播放速度 (`setBpm()` 共用)，可輸入 BPM、±1/±5、原速 50~100%；測驗中改速度會停止測驗。慢速 PASS 後提示 +5 BPM。紀錄 / CSV 會記 BPM。建議 60~70% 開始，PASS 後每次 +5 往原速推。
