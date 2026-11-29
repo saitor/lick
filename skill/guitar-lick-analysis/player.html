@@ -506,7 +506,7 @@ let CLICK_HI=false,CLICK_DEST=null,CLICK_F=8500; // 麥克風模式測驗時用�
 function clickAt(t,accent){
   const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=CLICK_HI?(accent?CLICK_F*7/6:CLICK_F):accent?1900:1300;
   const d=CLICK_HI?0.025:0.05;
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime((accent?0.22:0.12)*(CLICK_DEST?1:CLICK_VOL),t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(Math.min(1,(accent?0.22:0.12)*(CLICK_DEST?1:3*CLICK_VOL)),t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
   o.connect(g);g.connect(CLICK_DEST||ctx.destination);o.start(t);o.stop(t+0.06);nodes.push({amp:g,o:[o],end:t+0.06});
 }
 function clicksFor(Lt,from,to,spb){
