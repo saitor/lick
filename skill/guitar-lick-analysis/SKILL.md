@@ -21,7 +21,6 @@ description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .g
 | [player.html](player.html) | 播放器頁面 (指板動畫、TAB 時間軸、逐拍表、合成吉他聲、節拍器、預備拍、循環；速度可輸入 BPM / ±1 ±5 / 原速 50~100% 按鈕，播放和測驗共用 `setBpm()`，每個 lick 的速度記在 localStorage `lickBpm`；節拍器音量滑桿 `.clickVol` 0.5~4 倍 (`CLICK_VOL`；2026-11-30 起基礎音量 ×3、總增益上限 1，播放區和測驗區各一個、同步，存 `lickClickVol`；自我測試的 `CLICK_DEST` 不套用)；錯誤清單每行有「▶ 示範」(`play` 那一列) 和「🎧 我彈的」(播放 `TM.lastTake` 這次錄音，指板同步)，`errMark()` 在指板畫紅色虛線圈，測驗跑的時候不能回放)。三種模式：內嵌單一 Lick (`window.LICK_EMBED`)、內嵌整個練習庫 (`window.LICK_LIB`)、讀旁邊的 `data/*.json` |
 | [vocal2lib.py](vocal2lib.py) | ACG 歌曲 → **人聲練習庫** (男偽音女，音高 + 節奏)：抽人聲旋律軌 + GP5 歌詞 + 貝斯根音 → 樂句；加 4 組暖聲練習；輸出 `vocal_bundle.html`，見 F 節 |
 | [vocal_player.html](vocal_player.html) | 人聲練習播放器 (音高圖、合成人聲示範、移調、聲區著色、麥克風即時音高線 + 評分、音域測試、測驗連續 N 次) |
-| [examples/lick_side.jpg](examples/lick_side.jpg) | k001 課件的原譜圖 (使用者要求頁面直接顯示原圖，習慣原本的樣子) |
 | [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
 | [vocal_auto.py](vocal_auto.py) | 沒有 GP 人聲軌的歌：從伴奏 mp3 自動扒人聲旋律 (需要 numpy + ffmpeg)，見 F 節 |
 | [references/quiz.md](references/quiz.md) | 測驗模式細節 (接法、校正延遲、判定規則、驗證) |
@@ -117,7 +116,7 @@ python -X utf8 make_pwa.py "<輸出>/bundle.html" -o "<資料夾>" --name "ACG L
 
 ## 樂譜顯示
 
-TAB 時間軸上方是**五線譜 + TAB 大譜表** (player.html `drawStaff()`)：從 LICK 資料自己畫，不用原譜圖，所以所有 Lick 都有。記譜比實際聲音高八度 (高音譜號下加 8)；時值 = 到下一個起音，聲音提早結束 (斷奏、休止) 時對齊半拍格再補休止符，聲音長度 < 75% 時值就畫斷奏點；同一拍內八分以下用符槓連；和倚音一起撥的別弦音對齊到主音拍點。限制：照時間比例排 (不是出版排版)、跨拍長音不拆連結線、推弦只畫原本按的音。LICK 有 `score` (原譜圖片) 時改顯示原圖、不畫五線譜。
+TAB 時間軸上方是**五線譜 + TAB 大譜表** (player.html `drawStaff()`)：從 LICK 資料自己畫，不用原譜圖，所以所有 Lick 都有。記譜比實際聲音高八度 (高音譜號下加 8)；時值 = 到下一個起音，聲音提早結束 (斷奏、休止) 時對齊半拍格再補休止符，聲音長度 < 75% 時值就畫斷奏點；同一拍內八分以下用符槓連；和倚音一起撥的別弦音對齊到主音拍點。限制：照時間比例排 (不是出版排版)、跨拍長音不拆連結線、推弦只畫原本按的音。LICK 有 `score` (原譜圖片) 時改顯示原圖、不畫五線譜；但**公開的網頁不要放原譜圖** (版權疑慮，使用者 2026-12-01 決定 k001 也改回用畫的五線譜)，`score` 只留給私人、不上傳的版本。
 
 ## LICK 格式
 
@@ -129,7 +128,7 @@ TAB 時間軸上方是**五線譜 + TAB 大譜表** (player.html `drawStaff()`)�
 window.LICK_EMBED = {
   title, sub, chips:[...], bpm, total,
   measures:[{start, len, ts:'4/4'}],        // 或用舊寫法 beatsPerBar:4 (自動切小節)
-  score:'lick_side.jpg',                   // 選填：原譜圖片 (相對於 .json)，library 會嵌成 data URI；有它就顯示原圖、不畫五線譜
+  score:'xxx.jpg',                         // 選填：原譜圖片 (相對於 .json)，library 會嵌成 data URI；有它就顯示原圖、不畫五線譜。公開版不要用 (版權)
   swing, swing16, tripletMeasures:[1],      // swing=八分 swing、swing16=十六分 swing (只影響計數顯示，時間要自己算好)；tripletMeasures 計數顯示 1-trip-let
   chords:[['C',0],['G',4]], tuning:[64,59,55,50,45,40],  // 1 弦 → 6 弦 MIDI
   voices:[{ s:弦, end:結束拍, vel, vib, pm, dead, harm, sd:刷弦延遲秒,
