@@ -12,6 +12,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 </head><body>
+<nav style="display:flex;gap:8px;max-width:1080px;margin:0 auto 12px;font:500 .95rem 'Noto Sans TC',system-ui,sans-serif">
+<a href="./" style="padding:6px 14px;border-radius:999px;text-decoration:none;background:var(--accent);color:#fff;border:1px solid var(--accent)">🎸 吉他 Lick</a><a href="vocal.html" style="padding:6px 14px;border-radius:999px;text-decoration:none;color:var(--fg);border:1px solid var(--line);background:var(--panel)">🎤 人聲練習</a></nav>
 <title>Lick 練習庫</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -102,7 +104,7 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .sc{color:var(--muted);font-size:.9rem;margin-left:6px}
 #tmMsg{margin:0;font-weight:500;overflow-wrap:anywhere}#tmMsg[data-kind="bad"]{color:var(--bad)}#tmMsg[data-kind="ok"]{color:var(--good)}
 #tmPhase{font-family:var(--mono);color:var(--accent)}
-#tmErrs{margin:0;padding-left:18px;display:grid;gap:4px}#tmErrs .good,.good{color:var(--good);font-weight:700}.badt{color:var(--bad);font-weight:700}
+#tmErrs{margin:0;padding-left:18px;display:grid;gap:4px}.ebtn{padding:2px 8px;font-size:12px;margin-left:6px}#tmErrs .good,.good{color:var(--good);font-weight:700}.badt{color:var(--bad);font-weight:700}
 .muted{color:var(--muted);margin:0}
 table.hist{min-width:560px;font-size:.85rem}
 details.help summary{cursor:pointer;color:var(--accent);font-weight:500}
@@ -152,6 +154,7 @@ details.help b{color:var(--fg)}
       <div class="pcts" id="pcts" role="group" aria-label="原速百分比"></div>
       <label><input type="checkbox" id="loop"> 循環</label>
       <label><input type="checkbox" id="click" checked> 節拍器</label>
+      <label>音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
       <label><input type="checkbox" id="countin" checked> 預備拍</label>
     </div>
   </section>
@@ -192,6 +195,18 @@ details.help b{color:var(--fg)}
       <li>打開「調音器」把吉他調準（A = 440）。判定會檢查音高，弦不準會一直被判錯。</li>
       <li>測驗時建議直接接乾淨的 DI 訊號；經過破音效果器（例如 HUSH-X）也能用，但雜音判定會比較不準。</li>
     </ol></details>
+    <details class="help" id="helpMg"><summary>第一次使用：NUX MG-300 MKII 怎麼接？（電腦或手機）</summary><ol>
+      <li>電腦用 <b>Chrome 開離線版 HTML 檔</b>（claude.ai 上的頁面不能錄音）；iPhone 從主畫面的 App 開。</li>
+      <li>吉他導線接 MG-300 的 <b>INPUT</b>，接上 9V 變壓器開機。<b>耳機插 MG-300 的 PHONES 孔</b>，直接聽自己彈（零延遲）。</li>
+      <li>電腦：用 USB-C 線接電腦。手機：要用 <b>OTG 線</b>（Lightning 的 iPhone 用「Lightning 對 USB 3 相機轉接器」），MG-300 用自己的變壓器供電；先把 GarageBand 等錄音 App 完全關掉。</li>
+      <li>在 MG-300 上進 <b>GLOBAL SETTING → MIC &amp; USB → USB AUDIO</b>：<b>LOOPBACK 設 OFF</b>（開著的話，節拍器會被錄回去當成你彈的音，校正延遲也會算錯）；MODE 用 <b>NORMAL</b>。</li>
+      <li>選<b>乾淨的音色</b>：破音輕一點，<b>關掉 Delay 和 Reverb</b>（殘響會讓「止音」和「雜音」判錯）。想錄完全沒效果的 DI 聲音，可以在 QuickTone 把 USB 路由改成 <b>DRY OUT</b>，再切「聲道」Input 1／Input 2，選彈起來是乾淨聲音的那一邊。</li>
+      <li>「來源」選「<b>錄音介面／USB 直插</b>」→ 按「連接錄音介面」→ 允許使用麥克風。「輸入」選 MG-300（頁面會自動選名稱有 NUX／MG-300 的裝置），「聲道」選「<b>兩個混合</b>」。電腦的「輸出」也選 MG-300（或在 Windows 音效設定把 MG-300 設成預設輸出），節拍器才會從 MG-300 的耳機出來。</li>
+      <li>用力刷弦時頁面電平表在 -12 ~ -6 dBFS、不要變紅：調 USB AUDIO 的 <b>IN</b>，或調 preset 的音量。節拍器太大或太小聲調 USB AUDIO 的 <b>OUT</b>。</li>
+      <li>按「<b>校正延遲</b>」：從第 5 下開始每下撥一次空弦（共 8 下）。換電腦、換手機、改了 USB 設定後要重新校正。</li>
+      <li>打開「調音器」把吉他調準（A = 440）。</li>
+      <li>Windows 的輸入清單裡找不到 MG-300：到 NUX 官網下載 MG-300 MKII 的 USB 驅動程式，裝好後重開 Chrome。</li>
+    </ol></details>
     <details class="help" id="helpUsb" hidden><summary>第一次使用：吉他用 USB 直接接 iPhone（例：Donner HUSH X Pro）</summary><ol>
       <li>iPhone 用 <b>Safari</b> 開 App 網址 → 分享 → <b>加入主畫面</b>，之後從主畫面的圖示開啟。</li>
       <li>用 <b>OTG 線</b>接吉他的 USB-C 和 iPhone（一般充電線不行）。Lightning 接頭的 iPhone 用「Lightning 對 USB 3 相機轉接器」。吉他有內建電池，不用 iPhone 供電。</li>
@@ -205,7 +220,7 @@ details.help b{color:var(--fg)}
     <details class="help" id="helpMic" hidden><summary>第一次使用：用手機（iPhone）麥克風怎麼測？</summary><ol>
       <li>iPhone 用 <b>Safari</b> 開 App 網址 → 分享 → <b>加入主畫面</b>，之後從主畫面的圖示開啟。</li>
       <li>按「<b>連接麥克風</b>」，允許使用麥克風。</li>
-      <li><b>吉他要接音箱</b>，開到平常練習的音量；手機放在音箱前 30～50 公分，底部（麥克風）朝向音箱。不插電的電吉他太小聲，判定會不準。<b>吉他有 USB 輸出</b>（例 HUSH X Pro）的話，改用 OTG 線直插更準：「來源」選「錄音介面／USB 直插」。</li>
+      <li><b>吉他要接音箱</b>，開到平常練習的音量；手機放在音箱前 30～50 公分，底部（麥克風）朝向音箱。不插電的電吉他太小聲，判定會不準。<b>吉他有 USB 輸出</b>（例 HUSH X Pro），或用 USB 效果器（例 NUX MG-300 MKII）的話，改用 OTG 線直插更準：「來源」選「錄音介面／USB 直插」。</li>
       <li>最好戴 <b>有線耳機</b>（USB-C / Lightning）聽節拍器。<b>不要用藍牙耳機</b>：會有延遲，AirPods 還會把麥克風換成耳機上的。</li>
       <li>不戴耳機也可以：測驗時節拍器會變成很高的「滴」聲，判定時會濾掉。但這時<b>不要勾</b>「測驗時也播放示範音」。</li>
       <li>按「<b>校正延遲</b>」：用喇叭時保持安靜、不用彈，手機會聽節拍器自己算；戴耳機時跟著節拍器撥 8 下空弦。換耳機／喇叭後要重新校正。</li>
@@ -229,6 +244,7 @@ details.help b{color:var(--fg)}
       <label for="tmLevel">判定</label><select id="tmLevel"><option value="loose">寬鬆（±80 ms、±50 音分）</option><option value="std" selected>標準（±55 ms、±35 音分）</option><option value="strict">嚴格（±35 ms、±25 音分）</option></select>
       <label for="tmTarget">連續全對</label><input type="number" id="tmTarget" min="1" max="20" value="5" style="width:4em;font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg)"> 次
       <label><input type="checkbox" id="tmDemo"> 測驗時也播放示範音</label>
+      <label>節拍器音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
       <span class="bpmbox"><span class="lbl">測驗速度</span>
         <button class="step" data-step="-5">−5</button><button class="step" data-step="-1">−1</button>
         <input type="number" class="bpmIn" id="tmBpm" min="30" max="300" inputmode="numeric" aria-label="測驗 BPM"><span class="mono2">BPM</span>
@@ -619,11 +635,13 @@ function schedVoice(v,at,spb){
   os.forEach(o=>{o.start(A(v.n[0].t)-0.001);o.stop(e+0.4);});
   nodes.push({amp,o:os,end:e+0.4});
 }
+let CLICK_VOL=1;try{CLICK_VOL=Math.min(4,Math.max(0.5,+(localStorage.getItem('lickClickVol')||1)||1));}catch(e){}
+document.querySelectorAll('.clickVol').forEach(r=>{r.value=CLICK_VOL;r.oninput=()=>{CLICK_VOL=+r.value;document.querySelectorAll('.clickVol').forEach(o=>{if(o!==r)o.value=r.value;});try{localStorage.setItem('lickClickVol',String(CLICK_VOL));}catch(e){}};});  // 節拍器音量 (兩個滑桿同步)
 let CLICK_HI=false,CLICK_DEST=null,CLICK_F=8500; // 麥克風模式測驗時用很高的「滴」聲，判定前會用低通濾掉
 function clickAt(t,accent){
   const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=CLICK_HI?(accent?CLICK_F*7/6:CLICK_F):accent?1900:1300;
   const d=CLICK_HI?0.025:0.05;
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(accent?0.22:0.12,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(Math.min(1,(accent?0.22:0.12)*(CLICK_DEST?1:3*CLICK_VOL)),t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
   o.connect(g);g.connect(CLICK_DEST||ctx.destination);o.start(t);o.stop(t+0.06);nodes.push({amp:g,o:[o],end:t+0.06});
 }
 function clicksFor(Lt,from,to,spb){
@@ -636,7 +654,7 @@ function stopAll(){
   if(ctx){const now=ctx.currentTime;nodes.forEach(n=>{try{n.amp.gain.cancelScheduledValues(now);n.amp.gain.setTargetAtTime(0,now,0.01);n.o.forEach(o=>o.stop(now+0.08));}catch(e){}});}
   nodes=[];$('play').textContent='▶ 播放';
 }
-function play(from,to,loop,single){
+function play(from,to,loop,single){if(!single)ERR_FOCUS=null;
   if(!L)return;
   initAudio();ctx.resume();stopAll();
   const spb=60/+tempo.value;
@@ -697,14 +715,16 @@ async function tmListDevices(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
   const ds=await navigator.mediaDevices.enumerateDevices();
   const fillSel=(sel,kind)=>{const cur=sel.value;sel.innerHTML='<option value="">系統預設</option>'+ds.filter(d=>d.kind===kind).map(d=>`<option value="${esc(d.deviceId)}">${esc(d.label||kind)}</option>`).join('');
-    if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;else{const ssl=[...sel.options].find(o=>/ssl/i.test(o.textContent))||(kind==='audioinput'&&[...sel.options].find(o=>/donner|hush|usb/i.test(o.textContent)));if(ssl)sel.value=ssl.value;}};
+    if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;else{const ssl=[...sel.options].find(o=>/ssl|nux|mg-?300/i.test(o.textContent))||(kind==='audioinput'&&[...sel.options].find(o=>/donner|hush|usb/i.test(o.textContent)));if(ssl)sel.value=ssl.value;}};
   fillSel($('tmIn'),'audioinput');fillSel($('tmOut'),'audiooutput');
+  if(isMgDev()&&!TM.chSet){$('tmCh').value='mix';tmApplyChannel();}  // MG-300 NORMAL 模式左右都是效果聲，預設混合
   $('tmOutWrap').hidden=MOBILE||!ctx||!ctx.setSinkId;
 }
 const MOBILE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isMic=()=>$('tmSrc').value==='mic';
+const isMgDev=()=>{const o=$('tmIn').selectedOptions[0];return !!o&&/nux|mg-?300/i.test(o.textContent);};
 function tmApplySrc(){const m=isMic();
-  $('tmChWrap').hidden=m;$('tmMonWrap').hidden=m;$('helpIface').hidden=m||MOBILE;$('helpUsb').hidden=m||!MOBILE;$('helpMic').hidden=!m;
+  $('tmChWrap').hidden=m;$('tmMonWrap').hidden=m;$('helpIface').hidden=m||MOBILE;$('helpUsb').hidden=m||!MOBILE;$('helpMic').hidden=!m;$('helpMg').hidden=m;
   $('tmConnect').textContent=TM.proc&&TM.micOn===m?'重新連接':m?'連接麥克風':'連接錄音介面';
   if(m){$('tmMon').checked=false;if(TM.mon)TM.mon.gain.value=0;}
   try{localStorage.setItem('lickSrc',m?'mic':'iface');}catch(e){}}
@@ -888,7 +908,7 @@ function unitOf(m){const den=+String(m.ts).split('/')[1]||4;return den===8?1.5:4
 function tmStart(kind){
   if(!L)return;
   if(!TM.proc){tmMsg(isMic()?'請先按「連接麥克風」。':'請先按「連接錄音介面」。','bad');return;}
-  tmStop(true);stopAll();ctx.resume();CLICK_HI=!!TM.micOn;
+  ERR_FOCUS=null;tmStop(true);stopAll();ctx.resume();CLICK_HI=!!TM.micOn;
   const spb=60/+tempo.value,m0=MEAS[0],u=unitOf(m0),bar=m0.len*spb;
   const T0=ctx.currentTime+0.4+bar;
   for(let i=0;i*u<m0.len-1e-6;i++)clickAt(T0-bar+i*u*spb,i===0);
@@ -915,7 +935,7 @@ function tmStart(kind){
 function tmJudge(j){
   const R=TM.run;if(!R)return;const per=R.len+R.gap,S=R.T0+j*per,lat=TM.latency;
   const x=grab(S-TM.pre+lat,S+R.len+0.45+lat);
-  const res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre);
+  TM.lastTake={x,spb:R.spb,pre:TM.pre};const res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre);
   R.attempts++;const ok=!res.errs.length;
   if(ok){R.streak++;R.clean++;R.best=Math.max(R.best,R.streak);}else R.streak=0;
   drawStreak();showErrs(res);logAttempt(R,ok,res);
@@ -931,14 +951,39 @@ function tmStop(silent){
 }
 function drawStreak(){const R=TM.run,t=R?R.target:Math.max(1,+$('tmTarget').value||5),s=R?R.streak:0;
   $('tmStreak').innerHTML=Array.from({length:t},(_,i)=>`<span class="dot${i<s?' on':''}"></span>`).join('')+`<span class="sc">${R?`連續 ${s} / ${t}　共 ${R.attempts} 次、全對 ${R.clean} 次`:''}</span>`;}
-function showErrs(res){
-  const list=res.errs.slice(0,6).map(e=>`<li><span class="tag t-${e.type==='pitch'?'bend':e.type==='time'?'slide':e.type==='extra'?'dead':e.type==='rest'?'pm':'pull'}">${ETYPE[e.type]}</span> <b>${beatLabel(e.beat)}</b>　${esc(e.msg)}</li>`).join('');
+function showErrs(res){TM.lastErrs=res.errs;
+  const list=res.errs.slice(0,6).map((e,i)=>`<li><span class="tag t-${e.type==='pitch'?'bend':e.type==='time'?'slide':e.type==='extra'?'dead':e.type==='rest'?'pm':'pull'}">${ETYPE[e.type]}</span> <b>${beatLabel(e.beat)}</b>　${esc(e.msg)} <span class="ebtns"><button class="ebtn" data-e="${i}">▶ 示範</button><button class="ebtn" data-e="${i}" data-mine="1">🎧 我彈的</button></span></li>`).join('');
   $('tmErrs').innerHTML=res.errs.length?list+(res.errs.length>6?`<li>還有 ${res.errs.length-6} 個…</li>`:''):'<li class="good">這次全對 ✔</li>';
   clearErrMarks();res.errs.forEach(e=>{const x=tx(Math.max(0,e.beat));
     el('line',{x1:x,x2:x,y1:ty(1)-12,y2:ty(NSTR)+8,stroke:'var(--bad)','stroke-width':2,opacity:.55},errG);
     const t=el('text',{x:x-5,y:ty(1)-14,'font-size':13,'font-weight':700,fill:'var(--bad)'},errG);t.textContent='✕';});
 }
 function clearErrMarks(){if(errG)errG.innerHTML='';}
+/* ---- 錯誤回放：示範 / 我彈的，指板同步動畫 + 紅圈 ---- */
+let ERR_FOCUS=null,ERR_ROW=null;
+function errRow(beat){for(const r of ROWS)if(!r.rest&&r.from<=beat+1e-6&&beat<r.to-1e-6)return r;const b=Math.max(0,Math.floor(beat));return {from:b,to:Math.min(TOTAL,b+1)};}
+function errMark(beat){const e=ERR_FOCUS,r=ERR_ROW;if(!e||!r||!layer||beat<r.from-0.3||beat>r.to+0.3)return;
+  V.forEach(v=>v.n.forEach((n,i)=>{if(n.tr||n.out)return;const t2=(i===0&&n.k==='grace'&&v.n[1])?v.n[1].t:n.t;
+    if(Math.abs(n.t-e.beat)<0.04||Math.abs(t2-e.beat)<0.04)el('circle',{cx:posX(n.f),cy:sy(v.s),r:18,fill:'none',stroke:'var(--bad)','stroke-width':3,'stroke-dasharray':'5 3'},layer);}));}
+{const _r0=render;render=function(b){_r0(b);errMark(b);};}
+function errShow(e,mine){
+  if(TM.run){tmMsg('請先按「停止」，再看錯誤的地方。','bad');return;}
+  const r=errRow(e.beat);ERR_FOCUS=e;ERR_ROW=r;
+  try{$('fb').scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
+  if(!mine){play(r.from,r.to,false,true);return;}
+  const A=TM.lastTake;if(!A){tmMsg('還沒有你彈的錄音，請先練習一次。','bad');return;}
+  initAudio();ctx.resume();stopAll();
+  const sr=ctx.sampleRate,a=Math.max(0,r.from*A.spb+A.pre-0.15),b=Math.min(A.x.length/sr,r.to*A.spb+A.pre+0.4);
+  const n=Math.max(1,Math.round((b-a)*sr)),i0=Math.round(a*sr),buf=ctx.createBuffer(1,n,sr),d=buf.getChannelData(0);
+  d.set(A.x.subarray(i0,Math.min(A.x.length,i0+n)));let pk=0;for(let i=0;i<n;i++){const v=Math.abs(d[i]);if(v>pk)pk=v;}
+  const g=ctx.createGain();g.gain.value=pk>0?Math.min(8,0.5/pk):1;const src=ctx.createBufferSource();src.buffer=buf;src.connect(g);g.connect(ctx.destination);
+  const t0=ctx.currentTime+0.05,dur=n/sr,b0=(a-A.pre)/A.spb;src.start(t0);nodes.push({amp:g,o:[src],end:t0+dur});
+  tmMsg(`🎧 播放你這次彈的 ${beatLabel(r.from)} 附近（紅圈 = ${ETYPE[e.type]}的位置）`,'');
+  const tick=()=>{if(!nodes.length)return;const now=ctx.currentTime;if(now>t0+dur){render(Math.max(r.from,Math.min(e.beat,r.to-0.001)));return;}
+    render(Math.max(0,b0+Math.max(0,now-t0)/A.spb));raf=requestAnimationFrame(tick);};
+  raf=requestAnimationFrame(tick);
+}
+$('tmErrs').addEventListener('click',ev=>{const bt=ev.target.closest('button[data-e]');if(!bt)return;const er=(TM.lastErrs||[])[+bt.dataset.e];if(er)errShow(er,!!bt.dataset.mine);});
 /* ---- 延遲校正 ---- */
 function tmCalibrate(){
   if(!TM.proc){tmMsg(isMic()?'請先按「連接麥克風」。':'請先按「連接錄音介面」。','bad');return;}
@@ -1010,7 +1055,7 @@ $('tmSrc').onchange=()=>{tmApplySrc();if(TM.proc)tmConnect();};
 try{$('tmSrc').value=localStorage.getItem('lickSrc')||(MOBILE?'mic':'iface');}catch(e){$('tmSrc').value=MOBILE?'mic':'iface';}
 if(MOBILE)$('tmCh').value='mix';  // 手機 USB 直插：不確定吉他訊號在哪一聲道，預設混合
 tmApplySrc();if(MOBILE)$('tmStoreNote').textContent='紀錄存在這支手機的瀏覽器（或主畫面 App）裡';
-$('tmCh').onchange=tmApplyChannel;$('tmIn').onchange=()=>{if(TM.proc)tmConnect();};
+$('tmCh').onchange=()=>{TM.chSet=true;tmApplyChannel();};$('tmIn').onchange=()=>{if(TM.proc)tmConnect();};
 $('tmOut').onchange=()=>{if(ctx&&ctx.setSinkId)ctx.setSinkId($('tmOut').value||'').catch(()=>tmMsg('無法切換輸出裝置，請在 Windows 音效設定把 SSL 設成預設輸出。','bad'));};
 $('tmMon').onchange=()=>{if(TM.mon)TM.mon.gain.value=$('tmMon').checked?0.35:0;};
 $('tmTarget').onchange=drawStreak;$('tmCsv').onclick=exportCSV;
