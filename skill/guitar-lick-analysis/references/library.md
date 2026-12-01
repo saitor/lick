@@ -11,7 +11,9 @@
 
 ## 「課件」分類 (`--extra`)
 
-看圖手寫的 lick 另存成 `.json` (範例 [../examples/lick_side.json](../examples/lick_side.json))。`.js` 裡有 `T` 之類的運算式時，用 Python 把鍵加引號後 `eval(..., {'T':1/3})` 再 `json.dump`。整批時用 `--extra <json ...>` 放進選單最前面的「課件」(`#k001-1`)。
+看圖手寫的 lick 另存成 `.json` (範例 [../examples/lick_side.json](../examples/lick_side.json))。`.js` 裡有 `T` 之類的運算式時，用 Python 把鍵加引號後 `eval(..., {'T':1/3})` 再 `json.dump`。整批時用 `--extra <json ...>` 放進選單最前面的「課件」，照給的順序排 (`#k001-1`、`#k001-2`…)。目前課件有 2 句：`examples/lick_side.json`、`examples/lick_bend.json`，**重建時兩個都要帶**。
+
+**沒有原始資料時新增課件** (2026-12-01 第 2 句就是這樣加的)：把 `.json` 直接附加到 `<git 工作目錄>/index.html` 裡 `window.LICK_LIB` 的 `songs.k001.licks` 和 `index` 的 k001 條目 (`{name, bars, bpm, tech}`)，用 `json.dumps(..., ensure_ascii=False, separators=(',',':')).replace('</', '<\\/')` 寫回 (先確認原本的內容 round-trip 一模一樣)，再改 sw.js 的 CACHE (算法見 machines.md)。
 
 ## 課程分類 (`--course <資料夾> <分類名稱>`)
 
@@ -25,12 +27,12 @@
 
 ```bash
 S=<scratchpad>; cd <SKILL>
-python -X utf8 gp2lick.py library "<GP根目錄>" -o "$S/acg_lib" --extra examples/lick_side.json \
+python -X utf8 gp2lick.py library "<GP根目錄>" -o "$S/acg_lib" --extra examples/lick_side.json examples/lick_bend.json \
   --course "<課程資料夾>" 基礎課
 cp "$S/acg_lib/bundle.html" "<離線版>"
 python -X utf8 make_pwa.py "$S/acg_lib/bundle.html" -o "<git 工作目錄>" --name "ACG Lick 練習庫" --vocal "<人聲頁內容>"
 ```
 - **每次重建都要同時帶 `--extra` 和 `--course`**，不然課件 / 基礎課分類會消失。
 - **`--vocal` 一定要帶**，不然 index.html 沒有「🎤 人聲練習」切換列、sw.js 不快取 vocal.html。人聲沒改時，`<人聲頁內容>` = 把 repo 現有 vocal.html 去掉 make_pwa 的 HEAD + NAV(人聲那頁) 和 TAIL 剩下的部分 (`import make_pwa` 後用 `M.HEAD` / `M.NAV` / `M.TAIL` 切)。
-- 預期輸出 `113 songs, 837 licks, 0 errors` (數字變了要同步改 GitHub README)。之後照 [machines.md](machines.md) 的發佈與推送 (先問使用者)。
+- 預期輸出 `113 songs, 838 licks, 0 errors` (數字變了要同步改 GitHub README)。之後照 [machines.md](machines.md) 的發佈與推送 (先問使用者)。
 - 有打包檔 (`<Lick資料夾>/guitar-lick-pack_<日期>.zip`) 的話一起重包：skill 資料夾 (去掉 `__pycache__`)、iPhone 資料夾 (去掉 `.git`)、離線 HTML、README.txt、install.ps1。PowerShell `Compress-Archive` 常因檔案被鎖而失敗，改用 Python `zipfile`。
