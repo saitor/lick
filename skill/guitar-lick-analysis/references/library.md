@@ -1,0 +1,36 @@
+# 練習庫 (整批) 細節：課件、課程分類、完整重建
+
+路徑佔位 (`<SKILL>`、`<GP根目錄>`、`<課程資料夾>`…) 見 [machines.md](machines.md)。
+
+## 資料夾結構與顯示
+
+- `<GP根目錄>` 底下每個子資料夾是一首歌，`Lick练习\` 裡的 `<歌名>_L<n>_<說明>_m<起>-<迄>.gp5` 是一個 lick；同資料夾 `HushXPro练习说明.md` 裡 `### L<n>_...` 的條列說明會自動放進「這段在練什麼」。
+- 選單排序：課件 → 課程 (`index` 條目有 `course:1`) → 歌曲系列 (lick 多的在前)；上方計數顯示「N 首歌 · N 課 · N 個 Lick」。
+- id 前綴：`k` 課件、`b` 第 1 個 `--course`、`c` 第 2 個、`s` 歌曲。網址 `#s001-8` = 第 1 首歌的第 8 個 lick。
+- **簡體 → 繁體**：`library` 最後把整包 JSON (歌名、課名、系列、說明) 用 OpenCC `s2tw` 轉繁體，再把「絃」改回「弦」(`TRAD_FIX`)。需要 `opencc-python-reimplemented`，沒裝只會印警告、不轉。原始資料夾 / 檔名不動。
+
+## 「課件」分類 (`--extra`)
+
+看圖手寫的 lick 另存成 `.json` (範例 [../examples/lick_side.json](../examples/lick_side.json))。`.js` 裡有 `T` 之類的運算式時，用 Python 把鍵加引號後 `eval(..., {'T':1/3})` 再 `json.dump`。整批時用 `--extra <json ...>` 放進選單最前面的「課件」(`#k001-1`)。
+
+## 課程分類 (`--course <資料夾> <分類名稱>`)
+
+一個資料夾裡「每課一個 GP 檔」的課程 (例 `001空弦练习.gp5`、`002移位Shifting 101.gp`) 做成獨立分類，排在課件之後、歌曲之前；可以給多次。**分類名稱不要寫老師的名字** (使用者要求：叫「基礎課」)。
+- 同名 `.gp` / `.gp5` 只取一個 (優先 `.gp5`)；檔名只有 `019.1gp5` 這種的，借同課號另一個檔的名稱；內容 (速度 + 每小節音符數) 一樣的重複檔只留一個 (例 `022和弦扫弦Chords 202.gp` 其實是 022 綜合推弦)。
+- 每課 = 選單一條；lick 清單 =「整課」+ 每 8 小節一段 (去掉頭尾空小節；13 小節以下不切；最後不足 4 小節併入前一段)。
+- 多軌檔 (例 020 八度滑音)：主軌取音符最多的吉他軌 (不含 Bass)，其他吉他軌各加一條「整課（音軌名）」。
+- 目前：基礎課 33 課 / 140 個 lick (`#b001-1`)。
+
+## 完整重建流程 (改了 player.html / gp2lick.py / 新增 lick 後；需要原始資料 → 只有舊電腦能做)
+
+```bash
+S=<scratchpad>; cd <SKILL>
+python -X utf8 gp2lick.py library "<GP根目錄>" -o "$S/acg_lib" --extra examples/lick_side.json \
+  --course "<課程資料夾>" 基礎課
+cp "$S/acg_lib/bundle.html" "<離線版>"
+python -X utf8 make_pwa.py "$S/acg_lib/bundle.html" -o "<git 工作目錄>" --name "ACG Lick 練習庫" --vocal "<人聲頁內容>"
+```
+- **每次重建都要同時帶 `--extra` 和 `--course`**，不然課件 / 基礎課分類會消失。
+- **`--vocal` 一定要帶**，不然 index.html 沒有「🎤 人聲練習」切換列、sw.js 不快取 vocal.html。人聲沒改時，`<人聲頁內容>` = 把 repo 現有 vocal.html 去掉 make_pwa 的 HEAD + NAV(人聲那頁) 和 TAIL 剩下的部分 (`import make_pwa` 後用 `M.HEAD` / `M.NAV` / `M.TAIL` 切)。
+- 預期輸出 `113 songs, 837 licks, 0 errors` (數字變了要同步改 GitHub README)。之後照 [machines.md](machines.md) 的發佈與推送 (先問使用者)。
+- 有打包檔 (`<Lick資料夾>/guitar-lick-pack_<日期>.zip`) 的話一起重包：skill 資料夾 (去掉 `__pycache__`)、iPhone 資料夾 (去掉 `.git`)、離線 HTML、README.txt、install.ps1。PowerShell `Compress-Archive` 常因檔案被鎖而失敗，改用 Python `zipfile`。
