@@ -141,6 +141,26 @@ details.help b{color:var(--fg)}
       <label>音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
       <label><input type="checkbox" id="countin" checked> 預備拍</label>
     </div>
+    <div class="controls" id="audRow" hidden style="margin-top:10px">
+      <label>一起播 <select id="audSrc"><option value="off">不播 mp3</option><option value="orig">原曲</option><option value="gtr">無吉他伴奏</option></select></label>
+      <label>音量 <input type="range" id="audVol" min="0" max="100" value="80" style="width:90px;vertical-align:middle" aria-label="mp3 音量"></label>
+      <label><input type="checkbox" id="synthOn" checked> 合成吉他聲</label>
+      <button id="audDir">選擇「按歌名分类」資料夾</button>
+      <button id="audPick">選擇這首的 mp3</button>
+      <input type="file" id="audFile" accept="audio/*,.mp3,.m4a,.wav" hidden>
+      <input type="file" id="audFolder" webkitdirectory multiple hidden>
+      <span id="audNudge" hidden><span class="lbl">對不準：</span><button class="step" data-nb="-1">−1 拍</button><button class="step" data-nb="-0.5">−½ 拍</button><button class="step" data-nb="0.5">+½ 拍</button><button class="step" data-nb="1">+1 拍</button><button class="step" data-nd="-0.02">−20 ms</button><button class="step" data-nd="0.02">+20 ms</button><button class="step" id="audRealign">重新對齊</button></span>
+    </div>
+    <p class="sub" id="audStat" style="margin:6px 0 0"></p>
+    <details class="help" id="audHelp" hidden><summary>跟原曲一起練怎麼用？</summary><ol>
+      <li>mp3 是商業錄音，<b>不會放在網站上</b>：要從你自己的裝置選，只存在這個瀏覽器裡（下次開同一首不用再選）。同一個 App 裡人聲練習頁選過的原曲，這裡也能用。</li>
+      <li><b>電腦</b>：按「選擇『按歌名分类』資料夾」選 ACG 專題資料裡的「按歌名分类」這一層（裡面每首歌一個資料夾），會自動找每首歌的原曲和無吉他伴奏。</li>
+      <li><b>iPhone</b>：先把 mp3 存到「檔案」App（iCloud Drive 或用 USB 從電腦拷過去），上面先選「原曲」或「無吉他伴奏」，再按「選擇這首的 mp3」。</li>
+      <li>第一次選會自動對齊（幾秒鐘），之後播放、循環、測驗都會從原曲的這一段開始放；預備拍時放的是原曲前一小節。降速時原曲跟著變慢，音高不變。</li>
+      <li>自動對齊會先找出原曲是第幾小節，再對準拍點；少數 Lick 可能還差半拍或一點點。聽預備拍和原曲的鼓有沒有對齊：差一拍用「±1 拍」、差半拍用「±½ 拍」、差一點點用「±20 ms」（+ = 原曲往後跳、聽起來提早），每個 Lick 分開記；還是怪就按「重新對齊」。</li>
+      <li>選「原曲」時會自動關掉合成吉他聲（原曲裡已經有吉他）；選「無吉他伴奏」時可以開著聽示範，或關掉自己彈。</li>
+      <li>測驗時：「錄音介面／USB 直插」會一起播（mp3 不會被錄進去）；「手機／電腦麥克風」不播，免得麥克風把原曲收進去、判定亂掉。</li>
+    </ol></details>
   </section>
 
 
@@ -636,7 +656,7 @@ function clicksFor(Lt,from,to,spb){
 function stopAll(){
   cancelAnimationFrame(raf);state=null;
   if(ctx){const now=ctx.currentTime;nodes.forEach(n=>{try{n.amp.gain.cancelScheduledValues(now);n.amp.gain.setTargetAtTime(0,now,0.01);n.o.forEach(o=>o.stop(now+0.08));}catch(e){}});}
-  nodes=[];$('play').textContent='▶ 播放';
+  nodes=[];$('play').textContent='▶ 播放';audStop();
 }
 function play(from,to,loop,single){if(!single)ERR_FOCUS=null;
   if(!L)return;
@@ -648,12 +668,14 @@ function play(from,to,loop,single){if(!single)ERR_FOCUS=null;
   if($('countin').checked&&!single){const m=MEAS[measureAt(from)];const den=+String(m.ts).split('/')[1]||4,u=den===8?1.5:4/den;const n=Math.round(m.len/u);
     for(let i=0;i<n;i++)clickAt(Lt+i*u*spb,i===0);Lt+=m.len*spb;}
   clicksFor(Lt,from,to,spb);
-  state={from,to,loop,spb,list,ptr:0,playL:Lt,schedL:Lt,len:(to-from)*spb};
+  state={from,to,loop,spb,list,ptr:0,playL:Lt,schedL:Lt,len:(to-from)*spb,single};
   $('play').textContent='❚❚ 停止';
+  const synth=single||$('synthOn').checked;  // 單句 / 錯誤回放一定放合成聲；跟原曲一起播時可以關掉
+  if(!single)audBegin();
   const tick=()=>{
     if(!state)return;const now=ctx.currentTime,S=state;
     const at=b=>S.schedL+(b-from)*spb;
-    while(S.ptr<S.list.length&&at(S.list[S.ptr].n[0].t)<now+0.6){schedVoice(S.list[S.ptr],at,spb);S.ptr++;}
+    while(S.ptr<S.list.length&&at(S.list[S.ptr].n[0].t)<now+0.6){if(synth)schedVoice(S.list[S.ptr],at,spb);S.ptr++;}
     if(S.loop&&S.ptr>=S.list.length&&S.schedL+S.len-now<0.6){S.schedL+=S.len;S.ptr=0;clicksFor(S.schedL,from,to,spb);}
     if(now>=S.schedL&&S.schedL>S.playL)S.playL=S.schedL;
     if(!S.loop&&now>S.playL+S.len+0.15){render(from);$('play').textContent='▶ 播放';state=null;return;}
@@ -915,6 +937,7 @@ function tmStart(kind){
     nodes=nodes.filter(n=>n.end>now-0.5);
     if(TM.run)TM.run.raf=requestAnimationFrame(loop);};
   TM.run.raf=requestAnimationFrame(loop);
+  audBegin();
 }
 function tmJudge(j){
   const R=TM.run;if(!R)return;const per=R.len+R.gap,S=R.T0+j*per,lat=TM.latency;
@@ -1074,6 +1097,184 @@ function loadLick(l){
   if(typeof tmStop==='function')tmStop(true);drawBoard();drawTab();drawText();render(0);drawHistory();drawStreak();$('tabwrap').scrollLeft=0;
 }
 
+/* ================= 原曲 / 無吉他伴奏 mp3 (使用者自己的檔案，存在 IndexedDB；不上傳) =================
+   建庫時每個歌曲 Lick 有 orig = [[Lick 拍, 整首 GP 秒, BPM], …] (Lick 第 0 拍 = 整首 GP 第 A 小節，A 來自檔名 _mA-B)，
+   歌曲有 dir (原始資料夾名) 和 on (整首 GP 所有軌起音差分，0.01 秒)。mp3 ↔ GP 用起音強度自動對齊 (同人聲頁)，
+   播放時用 <audio> + preservesPitch，每 50 ms 跟節拍時鐘比對、偏差大就跳、小就微調速度。 */
+const AUD={el:null,gain:null,url:null,rec:null,key:null,al:null,files:{},busy:0,sync:0,song:null,li:0,note:''};
+const audKind=()=>$('audSrc').value;
+const AKN={orig:'原曲',gtr:'無吉他伴奏'};
+const LSo=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'{}')||{};localStorage.setItem(k,JSON.stringify(v));}catch(e){return {};}};
+function audCfgSave(){LSo('lickAud',{src:audKind(),vol:+$('audVol').value,synth:$('synthOn').checked});}
+(()=>{const c=LSo('lickAud');if(c.src&&AKN[c.src])$('audSrc').value=c.src;if(c.vol!=null)$('audVol').value=c.vol;if(c.synth!=null)$('synthOn').checked=c.synth;})();
+// 跟人聲練習頁共用同一個 IndexedDB (同一個 App 裡選過的原曲兩邊都能用)：key = 資料夾名|orig、資料夾名|gtr
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('vocalAudio',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbGet(k){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null);});}catch(e){return null;}}
+async function idbPut(k,v){try{const db=await idb();await new Promise(r=>{const tx=db.transaction('f','readwrite');tx.objectStore('f').put(v,k);tx.oncomplete=r;tx.onerror=r;tx.onabort=r;});}catch(e){}}
+function audStat(h){$('audStat').innerHTML=(AUD.note?AUD.note+'<br>':'')+h;}
+function audEl(){
+  if(AUD.el)return;initAudio();
+  const el=new Audio();el.preload='auto';el.preservesPitch=true;el.mozPreservesPitch=true;el.webkitPreservesPitch=true;AUD.el=el;
+  try{const n=ctx.createMediaElementSource(el);AUD.gain=ctx.createGain();n.connect(AUD.gain);AUD.gain.connect(ctx.destination);}catch(e){AUD.gain=null;}
+  audVol();
+}
+function audVol(){const v=+$('audVol').value/100;if(AUD.gain)AUD.gain.gain.value=v;else if(AUD.el)AUD.el.volume=v;}
+// 依檔名 (含子資料夾) 分原曲 / 無吉他伴奏。這批課程的「伴奏」= 去掉吉他、保留人聲，也可以當無吉他伴奏
+function classify(files){
+  const nm=f=>f.webkitRelativePath||f.name,mp3=files.filter(f=>/\.(mp3|m4a|wav|flac|ogg|aac)$/i.test(f.name));
+  const noG=n=>/无吉他|消吉他|無吉他|no.?guitar/i.test(n),part=n=>/无贝斯|消贝斯|無貝斯|无波奇|无人声|消人声|無人聲|no.?bass|\(bass\)/i.test(n),inst=n=>/伴奏|karaoke|instrumental/i.test(n);
+  return {gtr:mp3.find(f=>noG(nm(f)))||mp3.find(f=>inst(nm(f))&&!part(nm(f)))||null,
+          orig:mp3.find(f=>/原曲/.test(f.name)&&!noG(nm(f))&&!inst(nm(f)))||mp3.find(f=>!noG(nm(f))&&!part(nm(f))&&!inst(nm(f)))||null};
+}
+function audStop(){clearTimeout(AUD.sync);if(AUD.el&&!AUD.el.paused)AUD.el.pause();}
+function audUnload(){audStop();AUD.al=null;AUD.rec=null;AUD.key=null;if(AUD.el){AUD.el.removeAttribute('src');AUD.el.load();}if(AUD.url){URL.revokeObjectURL(AUD.url);AUD.url=null;}$('audNudge').hidden=true;}
+async function audLoad(force){
+  const tok=++AUD.busy;audUnload();
+  const s=AUD.song,has=!!(s&&s.dir&&s.on&&L&&L.orig);
+  $('audRow').hidden=!has;$('audHelp').hidden=!has;
+  if(!has){$('audStat').innerHTML='';return;}
+  $('audDir').hidden=MOBILE||!('webkitdirectory' in document.createElement('input'));
+  const k=audKind();
+  if(k==='off'){audStat('可以跟原曲或無吉他伴奏一起播：上面「一起播」選一種，再選 mp3（只存在這個瀏覽器，不會上傳）。');return;}
+  const key=s.dir+'|'+k;let rec=null;const f=(AUD.files[s.dir]||{})[k];
+  if(f){rec={blob:f,name:f.name,size:f.size};idbPut(key,rec);}else rec=await idbGet(key);
+  if(tok!==AUD.busy)return;
+  if(!rec){audStat(`還沒有這首的${AKN[k]}：${MOBILE?'按「選擇這首的 mp3」從「檔案」App 選。':'按「選擇『按歌名分类』資料夾」一次載入全部，或「選擇這首的 mp3」。'}`);return;}
+  audEl();AUD.rec=rec;AUD.key=key+'|'+rec.size;AUD.url=URL.createObjectURL(rec.blob);AUD.el.src=AUD.url;
+  let al=force?null:LSo('lickAlign')[AUD.key];
+  if(!al){audStat(`${AKN[k]}「${esc(rec.name)}」：自動對齊中…（幾秒鐘）`);
+    try{al=await alignAudio(rec.blob,s);}catch(e){if(tok===AUD.busy)audStat(`讀取失敗：${esc(e&&e.message||e)}（請換 mp3 / m4a 檔）`);return;}
+    if(tok!==AUD.busy)return;
+    const c=LSo('lickAlign');c[AUD.key]=al;LSo('lickAlign',c);}
+  AUD.al=al;audShow();
+}
+const fmtT=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function audShow(){const al=AUD.al;if(!al||!L||!L.orig)return;
+  const lv=al.conf>=6?'高':al.conf>=3.5?'中':'低',nd=(al.n&&al.n[AUD.li])||0,ob=Math.round(L.orig[0][2]);
+  audStat(`${AKN[audKind()]}「${esc(AUD.rec.name)}」· 對齊可信度 <b>${lv}</b> · 這段從原曲 ${fmtT(Math.max(0,audPos(0)))} 開始`+
+    (nd?`（微調 ${nd>0?'+':''}${Math.round(nd*1000)} ms）`:'')+
+    (Math.abs(ob-(L.bpm||ob))>1?` · <b>原曲這段是 ♩${ob}</b>（Lick 檔寫 ♩${L.bpm}），要跟原曲一樣快請把速度設成 ${ob}`:'')+
+    (lv==='低'?' · 可能沒對準，請試聽後用「對不準」的按鈕修正，或換一個檔案':''));
+  $('audNudge').hidden=false;}
+function tpAt(b,tp){let s=tp[0];for(const x of tp)if(x[0]<=b+1e-9)s=x;return s;}
+function songSec(b,tp){tp=tp||L.orig;const s=tpAt(b,tp);return s[1]+(b-s[0])*60/s[2];}
+function audPos(b){const al=AUD.al;return al.off+al.k*songSec(b)+((al.d&&al.d[AUD.li])||0)+((al.n&&al.n[AUD.li])||0);}
+const audActive=()=>!!(AUD.al&&AUD.el&&L&&L.orig&&audKind()!=='off');
+// 現在節拍時鐘走到 Lick 的第幾拍 (預備拍 / 測驗中間的休息小節 = 負數，原曲放前一段)
+function audBeat(now){
+  const S=state;
+  if(S&&!S.single){const b=now<S.playL?S.from-(S.playL-now)/S.spb:S.from+(now-S.playL)/S.spb;return (!S.loop&&b>S.to+0.3)?null:{b,spb:S.spb};}
+  const R=TM.run;
+  if(R&&!TM.micOn){const per=R.len+R.gap;if(now<R.T0)return {b:-(R.T0-now)/R.spb,spb:R.spb};
+    const k=Math.floor((now-R.T0)/per),pos=now-R.T0-k*per;return {b:pos<R.len?pos/R.spb:-(per-pos)/R.spb,spb:R.spb};}
+  return null;
+}
+function audSync(){
+  clearTimeout(AUD.sync);const el=AUD.el;if(!el||!audActive())return;
+  const B=audBeat(ctx.currentTime);
+  if(!B){if(!el.paused)el.pause();return;}
+  const exp=audPos(B.b);
+  if(exp<0||(el.duration&&exp>el.duration-0.05)){if(!el.paused)el.pause();}
+  else{const r=Math.max(0.25,Math.min(4,AUD.al.k*60/tpAt(Math.max(0,B.b),L.orig)[2]/B.spb));
+    if(el.paused){el.playbackRate=r;el.currentTime=exp+0.06;const p=el.play();if(p&&p.catch)p.catch(()=>{});}
+    else if(!el.seeking){const dr=el.currentTime-exp;AUD.dr=dr;
+      if(Math.abs(dr)>0.15){el.currentTime=exp+0.05;el.playbackRate=r;}          // 循環回到開頭 / 跑太遠：直接跳
+      else if(Math.abs(dr)>0.015)el.playbackRate=r*(1-Math.max(-0.05,Math.min(0.05,dr*0.8)));
+      else el.playbackRate=r;}}
+  AUD.sync=setTimeout(audSync,50);
+}
+// 在按鈕事件裡呼叫 (iOS 計時器裡的 play() 會被擋，所以先靜音播一下)
+function audBegin(){if(!audActive())return;const el=AUD.el;
+  if(el.paused){el.muted=true;const p=el.play();const un=()=>{el.muted=false;};if(p&&p.then)p.then(un,un);else un();}
+  audSync();}
+async function decodeLow(blob){
+  const buf=await blob.arrayBuffer();const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;const oc=new OAC(1,22050,22050);
+  return await new Promise((res,rej)=>{const p=oc.decodeAudioData(buf,res,rej);if(p&&p.then)p.then(res,rej);});
+}
+// 自動對齊 (同人聲頁)：錄音起音強度 (每 10 ms) ↔ 整首 GP 所有軌的起音；先找全曲開頭偏移 + 速度比例，再每個 Lick ±0.15 s 微調
+async function alignAudio(blob,s){
+  const ab=await decodeLow(blob),sr=ab.sampleRate,n=ab.length,ch=ab.numberOfChannels;
+  const x=new Float32Array(n);for(let c=0;c<ch;c++){const d=ab.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/ch;}
+  const F=Math.floor(n/sr*100),env=new Float32Array(F);let pe=0,pd=0;
+  for(let f=0;f<F;f++){const a=Math.floor(f*sr/100),b=Math.floor((f+1)*sr/100);let e=1e-9,dd=1e-9;
+    for(let i=a;i<b;i++){e+=x[i]*x[i];const df=x[i]-(i?x[i-1]:0);dd+=df*df;}
+    const le=Math.log(e),ld=Math.log(dd);if(f)env[f]=Math.max(0,le-pe)+Math.max(0,ld-pd);pe=le;pd=ld;}
+  const cs=new Float64Array(F+1);for(let i=0;i<F;i++)cs[i+1]=cs[i]+env[i];
+  const e2=new Float32Array(F);for(let i=0;i<F;i++){const a=Math.max(0,i-25),b=Math.min(F,i+26);e2[i]=Math.max(0,env[i]-(cs[b]-cs[a])/(b-a));}
+  const es=new Float32Array(F);for(let i=0;i<F;i++)es[i]=Math.max(e2[i],i?e2[i-1]:0,i<F-1?e2[i+1]:0);
+  const g=[];let acc=0;for(const d of s.on){acc+=d;g.push(acc/100);}
+  const score=(off,k,step,arr)=>{let t=0;for(let i=0;i<arr.length;i+=step){const j=Math.round((off+k*arr[i])*100);if(j>=0&&j<F)t+=es[j];}return t;};
+  if(s.pcs)return await alignChroma(x,sr,n,s,g,score);
+  const all=[],cand=[];
+  for(let ki=-10;ki<=10;ki++){const k=1+ki*0.002,row=[];for(let off=-30;off<=60;off+=0.03){const t=score(off,k,3,g);all.push(t);row.push([t,off]);}
+    for(let i=0;i<row.length;i++){let pk=true;for(let j=Math.max(0,i-5);j<=Math.min(row.length-1,i+5);j++)if(row[j][0]>row[i][0]){pk=false;break;}if(pk)cand.push({s:row[i][0],off:row[i][1],k});}
+    await new Promise(r=>setTimeout(r,0));}
+  cand.sort((a,b)=>b.s-a.s);const top=[];for(const c of cand){if(top.every(t=>Math.abs(t.off-c.off)>0.12))top.push(c);if(top.length>=5)break;}
+  const fine=c=>{let b={s:-1};for(let ki=-10;ki<=10;ki++){const k=c.k+ki*0.0002;for(let off=c.off-0.05;off<=c.off+0.0501;off+=0.005){const t=score(off,k,1,g);if(t>b.s)b={s:t,off,k};}}return b;};
+  let best=null;for(const c of top){const b=fine(c);if(!best||b.s>best.s)best=b;}
+  const mean=all.reduce((a,b)=>a+b,0)/all.length,sd=Math.sqrt(all.reduce((a,b)=>a+(b-mean)*(b-mean),0)/all.length);
+  const d=s.licks.map(lk=>{if(!lk.orig)return 0;const tot=lk.total||(lk.measures||[]).reduce((a,m)=>a+m.len,0)||4;
+    const a0=lk.orig[0][1]-3,a1=songSec(tot,lk.orig)+1,sel=g.filter(t=>t>=a0&&t<=a1);if(sel.length<4)return 0;
+    let bd=0,bs=-1;for(let q=-15;q<=15;q++){const dd=q*0.01,t=score(best.off+dd,best.k,1,sel);if(t>bs+1e-9||(Math.abs(t-bs)<=1e-9&&Math.abs(dd)<Math.abs(bd))){bs=t;bd=dd;}}return bd;});
+  return {off:Math.round(best.off*1000)/1000,k:Math.round(best.k*1e5)/1e5,conf:Math.round((top[0].s-mean)/(sd||1)*10)/10,d,n:{},dur:Math.round(n/sr)};
+}
+// 只用起音對齊時，節奏一直重複的歌 (例 Don't say Lazy 整首八分音符) 會對到差一兩小節的位置。
+// 所以先用 chroma (mp3 每 50 ms 的 12 音級強度) 對整首 GP 每一拍在響的音級 (s.pcs) 找出是第幾小節，
+// 再用起音細調到 5 ms；錄音的速度不是完全固定，所以每個 Lick 再用它前 6 秒到後 2 秒局部找一次 (chroma ±0.4 s → 起音 ±0.06 s)。
+// 2026-12-03 用「原曲 − 無吉他伴奏 = 吉他聲」當真值驗證過 (見 SKILL.md)。
+const _tw={};
+function fftN(re,im){const n=re.length;let tw=_tw[n];
+  if(!tw){tw=_tw[n]=new Float64Array(n);for(let i=0;i<n/2;i++){tw[2*i]=Math.cos(-2*Math.PI*i/n);tw[2*i+1]=Math.sin(-2*Math.PI*i/n);}}
+  for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(let len=2;len<=n;len<<=1){const st=n/len,h=len>>1;for(let i=0;i<n;i+=len)for(let k=0;k<h;k++){const wr=tw[2*k*st],wi=tw[2*k*st+1],a=i+k,b=a+h;
+    const xr=re[b]*wr-im[b]*wi,xi=re[b]*wi+im[b]*wr;re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;}}
+}
+async function alignChroma(x,sr,n,s,g,score){
+  const N=4096,fps=20,hop=sr/fps,Fc=Math.max(0,Math.floor((n-N)/hop)),C=new Float32Array(Fc*12);
+  const pcOf=new Int8Array(N/2+1).fill(-1);for(let i=1;i<=N/2;i++){const f=i*sr/N;if(f>100&&f<1400)pcOf[i]=((Math.round(69+12*Math.log2(f/440))%12)+12)%12;}
+  const win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+  const re=new Float64Array(N),im=new Float64Array(N);
+  for(let f=0;f<Fc;f++){const st=Math.round(f*hop);for(let i=0;i<N;i++){re[i]=x[st+i]*win[i];im[i]=0;}fftN(re,im);
+    const o=f*12;let tot=1e-9;for(let i=1;i<=N/2;i++){const p=pcOf[i];if(p<0)continue;const m=Math.sqrt(re[i]*re[i]+im[i]*im[i]);C[o+p]+=m;tot+=m;}
+    for(let p=0;p<12;p++)C[o+p]/=tot;
+    if(f%250===249)await new Promise(r=>setTimeout(r,0));}
+  const ts=[],bits=[];let a=0;for(let i=0;i<s.pcs.length;i+=2){a+=s.pcs[i];const m=s.pcs[i+1],b=[];for(let p=0;p<12;p++)if(m>>p&1)b.push(p);ts.push(a/100);bits.push(b);}
+  const half=N/sr/2;
+  const cs=(off,k,i0,i1,need)=>{let t=0,c=0;for(let i=i0;i<i1;i++){const j=Math.round((off+k*ts[i]-half)*fps);if(j<0||j>=Fc)continue;const b=bits[i],o=j*12;let v=0;for(const p of b)v+=C[o+p];t+=v*12/b.length;c++;}return c>=need*(i1-i0)?t/c:-1;};
+  // 1. 全曲 chroma：速度比例 0.98~1.02、開頭偏移 -30~60 秒
+  let cb={s:-1,off:0,k:1};const all=[];
+  for(let ki=-10;ki<=10;ki++){const k=1+ki*0.002;for(let off=-30;off<=60;off+=1/fps){const v=cs(off,k,0,ts.length,0.7);if(v>=0)all.push(v);if(v>cb.s)cb={s:v,off,k};}await new Promise(r=>setTimeout(r,0));}
+  for(let ki=-10;ki<=10;ki++){const k=cb.k+ki*0.0002;for(let q=-2;q<=2;q++){const off=cb.off+q/fps,v=cs(off,k,0,ts.length,0.7);if(v>cb.s)cb={s:v,off,k};}}
+  const mean=all.reduce((p,q)=>p+q,0)/(all.length||1),sd=Math.sqrt(all.reduce((p,q)=>p+(q-mean)*(q-mean),0)/(all.length||1));
+  // 2. 起音細調
+  let b={s:-1,off:cb.off,k:cb.k};for(let ki=-4;ki<=4;ki++){const k=cb.k+ki*0.0001;for(let off=cb.off-0.06;off<=cb.off+0.0601;off+=0.005){const t=score(off,k,1,g);if(t>b.s)b={s:t,off,k};}}
+  // 3. 每個 Lick 局部：只用起音、±0.08 s (局部用 chroma 會滑一拍：同一個和弦裡相鄰的拍 chroma 一樣)
+  const d=s.licks.map(lk=>{if(!lk.orig)return 0;const tot=lk.total||(lk.measures||[]).reduce((p,m)=>p+m.len,0)||4;
+    const s0=lk.orig[0][1],s1=songSec(tot,lk.orig),sel=g.filter(t=>t>=s0-6&&t<=s1+2);if(sel.length<4)return 0;
+    let bd=0,bs=-1;for(let q=-16;q<=16;q++){const dd=q*0.005,t=score(b.off+dd,b.k,1,sel);if(t>bs+1e-9||(Math.abs(t-bs)<=1e-9&&Math.abs(dd)<Math.abs(bd))){bs=t;bd=dd;}}return Math.round(bd*1000)/1000;});
+  return {off:Math.round(b.off*1000)/1000,k:Math.round(b.k*1e5)/1e5,conf:Math.round((cb.s-mean)/(sd||1)*10)/10,d,n:{},dur:Math.round(n/sr),by:'chroma'};
+}
+function audNudge(sec){const al=AUD.al;if(!al)return;al.n=al.n||{};al.n[AUD.li]=Math.round(((al.n[AUD.li]||0)+sec)*1000)/1000;
+  const c=LSo('lickAlign');c[AUD.key]=al;LSo('lickAlign',c);audShow();}
+document.querySelectorAll('[data-nb]').forEach(b=>b.onclick=()=>AUD.al&&audNudge(+b.dataset.nb*AUD.al.k*60/L.orig[0][2]));
+document.querySelectorAll('[data-nd]').forEach(b=>b.onclick=()=>audNudge(+b.dataset.nd));
+$('audRealign').onclick=()=>audLoad(true);
+$('audSrc').onchange=()=>{stopAll();if(TM.run)tmStop(true);$('synthOn').checked=audKind()!=='orig';audCfgSave();AUD.note='';audLoad();};
+$('audVol').oninput=()=>{audVol();audCfgSave();};
+$('synthOn').onchange=audCfgSave;
+$('audPick').onclick=()=>{if(audKind()==='off'){$('audSrc').value='orig';$('synthOn').checked=false;audCfgSave();}$('audFile').click();};
+$('audFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||!AUD.song)return;(AUD.files[AUD.song.dir]=AUD.files[AUD.song.dir]||{})[audKind()]=f;AUD.note='';audLoad(true);};
+$('audDir').onclick=()=>$('audFolder').click();
+$('audFolder').onchange=e=>{const dirs=new Set((INDEX||[]).map(s=>s.dir).filter(Boolean)),by={};
+  for(const f of e.target.files){const d=(f.webkitRelativePath||f.name).split('/').find(p=>dirs.has(p));if(d)(by[d]=by[d]||[]).push(f);}
+  e.target.value='';let n=0;for(const d in by){const c=classify(by[d]);if(c.orig||c.gtr){AUD.files[d]=c;n++;}}
+  AUD.note=n?`已找到 ${n} 首歌的 mp3（這次開著頁面時都能用；選到的歌會存進瀏覽器，下次不用再選）。`:'這個資料夾裡沒有對應的歌曲資料夾，請選「按歌名分类」這一層。';
+  if(n&&audKind()==='off'){$('audSrc').value='orig';$('synthOn').checked=false;audCfgSave();}
+  audLoad();};
+// 測試用：await __lickAudURL('xxx.mp3','orig')
+window.__lickAudURL=async(url,kind)=>{const b=await (await fetch(url)).blob();(AUD.files[AUD.song.dir]=AUD.files[AUD.song.dir]||{})[kind]=new File([b],decodeURIComponent(url.split('/').pop()));$('audSrc').value=kind;await audLoad(true);return AUD.al;};
+window.__aud=AUD;
+
 /* ================= library mode ================= */
 let INDEX=null,cache={};
 async function songData(id){if(window.LICK_LIB)return window.LICK_LIB.songs[id];if(!cache[id]){const r=await fetch('data/'+id+'.json');if(!r.ok)throw new Error(r.status);cache[id]=await r.json();}return cache[id];}
@@ -1093,7 +1294,8 @@ async function show(id,li){
   $('song').value=s.id;
   $('licks').innerHTML=s.licks.map((l,i)=>`<button data-i="${i}" aria-pressed="${i===li}">${esc(l.name)}<small>${esc(l.bars)} · ♩${l.bpm}${l.tech.length?' · '+l.tech.map(t=>TECHNAME[t]||t).slice(0,3).join('/'):''}</small></button>`).join('');
   $('h1').textContent='載入中…';
-  try{const d=await songData(s.id);const l=d.licks[li];l.eyebrow=(s.series?s.series+' · ':'')+s.song;loadLick(l);}
+  try{const d=await songData(s.id);const l=d.licks[li];l.eyebrow=(s.series?s.series+' · ':'')+s.song;
+    if(AUD.song!==d)AUD.note='';AUD.song=d;AUD.li=li;loadLick(l);audLoad();}
   catch(e){$('h1').textContent='這首歌的資料讀不到，請重新整理頁面再試一次';}
   const h='#'+s.id+'-'+(li+1);if(location.hash!==h)history.replaceState(null,'',h);
 }

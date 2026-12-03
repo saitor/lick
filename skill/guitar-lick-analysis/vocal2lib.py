@@ -7,7 +7,7 @@ python -X utf8 vocal2lib.py "<按歌名分类>" -o "<輸出資料夾>"
   → <輸出>/vocal_bundle.html (所有資料內嵌，離線雙擊可用)
 python -X utf8 vocal2lib.py dump "<song.gp5>"     # 看人聲軌 / 歌詞對齊
 """
-import sys, os, re, glob, json, argparse, statistics, zipfile
+import sys, os, re, glob, json, argparse, statistics, zipfile, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -295,6 +295,14 @@ def build_song_gp7(path, folder_name):
                     break
                 n['l'] = syl[nly]
                 nly += 1
+    bass = next((notes_of(t, False) for t in tracks if BASS.search(t['name'])), [])
+    tm, on = gp7_tm_on(x, song, meas)
+    return assemble(path, folder_name, vt['name'].strip(), notes, nly, bass, meas, tm, on)
+
+
+def gp7_tm_on(x, song, meas):
+    """GP7/8：score.gpif 的變速 → tempo map；所有軌的起音 → 差分列表 (同 onset_deltas)。"""
+    tracks = song['tracks']
     tm = {}
     mt = x.split('<MasterTrack>')[1].split('</MasterTrack>')[0] if '<MasterTrack>' in x else ''
     for am in re.finditer(r'<Automation>(.*?)</Automation>', mt, re.S):
@@ -309,7 +317,6 @@ def build_song_gp7(path, folder_name):
     tm = sorted(tm.items()) or [(0.0, song['tempo'])]
     if tm[0][0] > 0:
         tm.insert(0, (0.0, tm[0][1]))
-    bass = next((notes_of(t, False) for t in tracks if BASS.search(t['name'])), [])
     cnt = {}
     for t in tracks:
         for m in t['measures']:
@@ -322,7 +329,52 @@ def build_song_gp7(path, folder_name):
         for _ in range(min(3, cnt[k])):
             on.append(k - prev)
             prev = k
-    return assemble(path, folder_name, vt['name'].strip(), notes, nly, bass, meas, tm, on)
+    return tm, on
+
+
+def song_timing(path):
+    """整首歌 GP 的時間資料 (給 Lick 頁對齊原曲 mp3)：每小節開始的拍、tempo map、所有軌起音差分 (0.01 秒)。"""
+    if path.lower().endswith('.gp'):
+        song = gp_reader.read_song(path)
+        meas = [{'start': round(m['start'], 4), 'len': round(m['len'], 4)} for m in song['tracks'][0]['measures']]
+        x = zipfile.ZipFile(path).read('Content/score.gpif').decode('utf-8', 'replace')
+        tm, on = gp7_tm_on(x, song, meas)
+    else:
+        s = gp_reader._patch_pyguitarpro().parse(path)
+        meas = measures_of(s)
+        tm = tempo_map(s)
+        on = onset_deltas(s, tm)
+        song = gp_reader.read_song(path)
+    pcs, prev = [], 0
+    for t, mask in pc_timeline(song, tm):
+        k = round(t * 100)
+        pcs += [k - prev, mask]
+        prev = k
+    return {'meas': [m['start'] for m in meas], 'tm': tm, 'on': on, 'pcs': pcs, 'song': song}
+
+
+def pc_timeline(song, tm, sel=None):
+    """每一拍 (拍點後 0.25 拍) 正在響的音級，12 bit (bit p = 音級 p，C=0)；回傳 [(GP 秒, mask)]，沒有音的拍略過。
+    鼓軌 gp_reader 已經去掉；sel(軌名) 可以只取某些軌。給 Lick 頁用 chroma 找原曲 mp3 是在第幾小節。"""
+    masks = {}
+    for t in song['tracks']:
+        if sel and not sel(t['name']):
+            continue
+        for m in t['measures']:
+            for b in m['beats']:
+                if b.get('rest'):
+                    continue
+                for n in b['notes']:
+                    if n['type'] == 'dead':
+                        continue
+                    p = (t['tuning'][n['s'] - 1] + n['f']) % 12
+                    a, z = b['t'], b['t'] + b['dur']
+                    k = math.ceil(a - 0.25 - 1e-6)
+                    while k + 0.25 < z - 1e-6:
+                        if k + 0.25 >= a - 1e-6:
+                            masks[k] = masks.get(k, 0) | (1 << p)
+                        k += 1
+    return [(sec_at(tm, k + 0.25), masks[k]) for k in sorted(masks)]
 
 
 AUTO_MIN_NOTES = 350   # 少於這個數 = 伴奏裡其實沒有人聲 (例 木吉他版伴奏)，不收

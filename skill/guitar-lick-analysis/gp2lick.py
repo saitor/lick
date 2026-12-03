@@ -774,6 +774,33 @@ def build_course(folder, series, prefix, start, errors):
     return songs
 
 
+def full_song_timing(folder, errors):
+    """歌曲資料夾裡的整首 GP (跟人聲練習庫同一個選法：.gp5 優先、不要教學版) 的時間資料；沒有就回 None。"""
+    import vocal2lib
+    cands = (sorted(glob.glob(os.path.join(folder, '*.gp5')), key=lambda f: ('教学' in f, f)) +
+             sorted(glob.glob(os.path.join(folder, '*.gp')), key=lambda f: ('教学' in f, f)))
+    for f in cands:
+        try:
+            return vocal2lib.song_timing(f)
+        except Exception as e:  # noqa: BLE001
+            errors.append((f, 'song_timing ' + repr(e)))
+    return None
+
+
+def orig_pos(tmg, bar, total):
+    """Lick (= 整首 GP 的第 bar 小節開始，2026-12-03 檢查 695/696 個 Lick 音符完全對得上) 在整首 GP 的時間：
+    [[Lick 的拍, GP 秒, BPM], …]，第一個是開頭，之後是 Lick 範圍內的變速點。"""
+    import vocal2lib
+    if not 1 <= bar <= len(tmg['meas']):
+        return None
+    b0, tm = tmg['meas'][bar - 1], tmg['tm']
+    out = [[0, round(vocal2lib.sec_at(tm, b0), 3), vocal2lib.bpm_at(tm, b0)]]
+    for b, bpm in tm:
+        if b0 + 1e-6 < b < b0 + total - 1e-6:
+            out.append([round(b - b0, 4), round(vocal2lib.sec_at(tm, b), 3), bpm])
+    return out
+
+
 def build_library(root, outdir, extras=None, courses=None):
     os.makedirs(os.path.join(outdir, 'data'), exist_ok=True)
     index, errors, bundle = [], [], {}
@@ -813,6 +840,7 @@ def build_library(root, outdir, extras=None, courses=None):
         sid += 1
         key = f's{sid:03d}'
         licks, entries = [], []
+        tmg = full_song_timing(os.path.join(root, d), errors)
         for f in files:
             base = os.path.splitext(os.path.basename(f))[0]
             mm = LNAME.search(base)
@@ -827,19 +855,33 @@ def build_library(root, outdir, extras=None, courses=None):
                     lick['chips'] = [c for c in lick['chips'] if not c.startswith('原曲')] + \
                                     [f'原曲第 {mm.group(3)}–{mm.group(4)} 小節']
                 lick['chips'] = [c for c in lick['chips'] if not c.startswith('音軌 ')]
+                if mm and tmg:
+                    tp = orig_pos(tmg, int(mm.group(3)), lick['total'])
+                    if tp:
+                        lick['orig'] = tp
                 licks.append(lick)
                 entries.append({'name': lname, 'bars': bars, 'bpm': lick['bpm'],
                                 'tech': sorted({t for r in lick['rows'] for t in r['tech']})})
             except Exception as e:
                 errors.append((f, repr(e)))
             data = {'song': song, 'series': series, 'licks': licks}
+        if tmg and any('orig' in lk for lk in licks):
+            data['dir'] = d          # 原始資料夾名稱 (對 mp3 用，不轉繁體)
+            data['on'] = tmg['on']   # 整首 GP 所有軌的起音差分 (0.01 秒)，原曲自動對齊用
+            data['pcs'] = tmg['pcs']  # 整首每拍在響的音級 [秒差分 (0.01 秒), 12 bit, …]，chroma 找小節用
         bundle[key] = data
         with open(os.path.join(outdir, 'data', key + '.json'), 'w', encoding='utf-8') as fp:
             json.dump(data, fp, ensure_ascii=False, separators=(',', ':'))
-        index.append({'id': key, 'series': series, 'song': song, 'licks': entries})
+        index.append({'id': key, 'series': series, 'song': song, 'licks': entries, **({'dir': d} if 'dir' in data else {})})
     # 簡體 (歌名、課名、說明) → 繁體：整包 JSON 轉一次再重寫 data/*.json
+    dirs = {k: v['dir'] for k, v in bundle.items() if 'dir' in v}
     index, bundle = to_trad(index), to_trad(bundle)
+    for e in index:
+        if e['id'] in dirs:
+            e['dir'] = dirs[e['id']]
     for key, data in bundle.items():
+        if key in dirs:
+            data['dir'] = dirs[key]
         with open(os.path.join(outdir, 'data', key + '.json'), 'w', encoding='utf-8') as fp:
             json.dump(data, fp, ensure_ascii=False, separators=(',', ':'))
     with open(os.path.join(outdir, 'data', 'index.json'), 'w', encoding='utf-8') as fp:

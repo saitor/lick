@@ -15,8 +15,8 @@ description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .g
 |---|---|
 | [gp_reader.py](gp_reader.py) | 讀 GP 檔 → 統一的中間格式。.gp3/.gp4/.gp5 用 PyGuitarPro (已修好中文 utf-8 / gbk 編碼)；.gp (GP7/8) 自己解析 zip 裡的 `Content/score.gpif`。.gpx (GP6) 不支援，請使用者用 Guitar Pro 另存 .gp5 |
 | [gp2lick.py](gp2lick.py) | 中間格式 → LICK 資料 (連奏串、技巧、自動指法、逐拍表格、練習重點) → 頁面；`library` 整批 (`--extra` 課件、`--course` 課程分類、最後簡體轉繁體) |
-| [player.html](player.html) | 播放器頁面 (指板動畫、TAB + 五線譜、逐拍表、合成吉他聲、節拍器、速度、測驗)，細節見 [references/player.md](references/player.md) |
-| [vocal2lib.py](vocal2lib.py) | ACG 歌曲 → **人聲練習庫** (男偽音女，音高 + 節奏)，見 F 節 |
+| [player.html](player.html) | 播放器頁面 (指板動畫、TAB + 五線譜、逐拍表、合成吉他聲、節拍器、速度、測驗、**跟原曲 / 無吉他伴奏 mp3 一起播**)，細節見 [references/player.md](references/player.md) |
+| [vocal2lib.py](vocal2lib.py) | ACG 歌曲 → **人聲練習庫** (男偽音女，音高 + 節奏)，見 F 節；`song_timing()` / `pc_timeline()` 也給 gp2lick 的 library 算 Lick 在原曲的位置 |
 | [vocal_player.html](vocal_player.html) | 人聲練習播放器 (音高圖、合成人聲示範、移調、聲區著色、麥克風即時音高線 + 評分、音域測試、測驗連續 N 次) |
 | [vocal_auto.py](vocal_auto.py) | 沒有 GP 人聲軌的歌：從伴奏 mp3 自動扒人聲旋律 (需要 numpy + ffmpeg)，見 F 節 |
 | [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
@@ -24,7 +24,7 @@ description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .g
 | [examples/lick_bend.js](examples/lick_bend.js) | 課件第 2 句 C→G 推弦樂句 (全音推弦、預推、放回、倚音雙音、三十二分滑音)；`.json` 版給 `--extra` 用 |
 | [references/machines.md](references/machines.md) | 路徑對照、兩台電腦同步 / 分岔合併、GitHub Pages 推送與確認上線、本機測試、iOS 注意事項 |
 | [references/library.md](references/library.md) | 整批練習庫細節：課件 `--extra`、課程分類 `--course`、簡轉繁、**完整重建流程**、打包 |
-| [references/player.md](references/player.md) | 播放器功能細節、五線譜顯示規則、原譜圖版權 |
+| [references/player.md](references/player.md) | 播放器功能細節、五線譜顯示規則、原譜圖版權、跟原曲一起播 (自動對齊與驗證) |
 | [references/quiz.md](references/quiz.md) | 測驗模式 (接法、校正延遲、判定規則、驗證) |
 | [references/vocal.md](references/vocal.md) | 人聲練習 (重建指令、資料來源、判定、原曲對齊、羅馬拼音、自動扒譜、歌詞著作權) |
 
@@ -91,6 +91,7 @@ window.LICK_EMBED = {
   title, sub, chips:[...], bpm, total,
   measures:[{start, len, ts:'4/4'}],        // 或用舊寫法 beatsPerBar:4 (自動切小節)
   score:'xxx.jpg',                         // 選填：原譜圖片；公開版不要用 (版權，見 references/player.md)
+  orig:[[0, GP秒, BPM], …],                 // library 自動加：Lick 在整首 GP 的位置 (歌曲層級另有 dir / on / pcs)，見 references/player.md「跟原曲一起播」
   swing, swing16, tripletMeasures:[1],      // 只影響計數顯示，時間要自己算好；tripletMeasures 計數顯示 1-trip-let
   chords:[['C',0],['G',4]], tuning:[64,59,55,50,45,40],  // 1 弦 → 6 弦 MIDI
   voices:[{ s:弦, end:結束拍, vel, vib, pm, dead, harm, sd:刷弦延遲秒,

@@ -34,5 +34,6 @@ python -X utf8 make_pwa.py "$S/acg_lib/bundle.html" -o "<git 工作目錄>" --na
 ```
 - **每次重建都要同時帶 `--extra` 和 `--course`**，不然課件 / 基礎課分類會消失。
 - **`--vocal` 一定要帶**，不然 index.html 沒有「🎤 人聲練習」切換列、sw.js 不快取 vocal.html。人聲沒改時，`<人聲頁內容>` = 把 repo 現有 vocal.html 去掉 make_pwa 的 HEAD + NAV(人聲那頁) 和 TAIL 剩下的部分 (`import make_pwa` 後用 `M.HEAD` / `M.NAV` / `M.TAIL` 切)。
+- 歌曲 Lick 會帶 `orig` (在整首 GP 的位置)，歌曲帶 `dir` / `on` / `pcs` (跟原曲一起播用，見 [player.md](player.md))；bundle 約 8.8 MB。
 - 預期輸出 `113 songs, 838 licks, 0 errors` (數字變了要同步改 GitHub README)。之後照 [machines.md](machines.md) 的發佈與推送 (先問使用者)。
 - 有打包檔 (`<Lick資料夾>/guitar-lick-pack_<日期>.zip`) 的話一起重包：skill 資料夾 (去掉 `__pycache__`)、iPhone 資料夾 (去掉 `.git`)、離線 HTML、README.txt、install.ps1。PowerShell `Compress-Archive` 常因檔案被鎖而失敗，改用 Python `zipfile`。
