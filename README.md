@@ -3,7 +3,7 @@
 吉他 Lick 練習網頁 App：看指板動畫、聽合成吉他聲、調速度跟彈，並用麥克風或錄音介面做節奏測驗。
 另有 **🎤 人聲練習**（ACG 歌曲，男生用偽音唱女聲歌）：音高圖 + 麥克風音準 / 節奏評分。
 
-👉 **開啟：https://saitor.github.io/lick/**
+👉 **開啟：[saitor.github.io/lick](https://saitor.github.io/lick/)**
 
 ## 內容
 
@@ -15,7 +15,9 @@
 
 共 838 個 Lick。
 
-### 🎤 人聲練習（頁面最上面切換，或開 https://saitor.github.io/lick/vocal.html）
+### 🎤 人聲練習
+
+頁面最上面切換，或直接開 [saitor.github.io/lick/vocal.html](https://saitor.github.io/lick/vocal.html)
 
 | 分類 | 說明 |
 |---|---|
