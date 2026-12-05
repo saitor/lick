@@ -19,13 +19,16 @@ description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .g
 | [vocal2lib.py](vocal2lib.py) | ACG 歌曲 → **人聲練習庫** (男偽音女，音高 + 節奏)，見 F 節；`song_timing()` / `pc_timeline()` 也給 gp2lick 的 library 算 Lick 在原曲的位置 |
 | [vocal_player.html](vocal_player.html) | 人聲練習播放器 (音高圖、合成人聲示範、移調、聲區著色、麥克風即時音高線 + 評分、音域測試、測驗連續 N 次) |
 | [vocal_auto.py](vocal_auto.py) | 沒有 GP 人聲軌的歌：從伴奏 mp3 自動扒人聲旋律 (需要 numpy + ffmpeg)，見 F 節 |
-| [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
+| [piano2lib.py](piano2lib.py) | 同一批 Lick → **電鋼琴練習頁** (吉他技巧轉成鋼琴、右手建議指法)，輸出 piano_bundle.html；見 [references/piano.md](references/piano.md) |
+| [piano_player.html](piano_player.html) | 電鋼琴播放器 (鍵盤動畫、五線譜 + 鋼琴捲軸、合成鋼琴聲、MIDI / 錄音介面 / 麥克風測驗、跟原曲一起播) |
+| [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + piano.html + vocal.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
 | [examples/lick_side.js](examples/lick_side.js) | 看圖手寫 LICK 的範例 (Lick_side.jpg，課件第 1 句 C→G 滑音樂句)；`.json` 版給 `--extra` 用 |
 | [examples/lick_bend.js](examples/lick_bend.js) | 課件第 2 句 C→G 推弦樂句 (全音推弦、預推、放回、倚音雙音、三十二分滑音)；`.json` 版給 `--extra` 用 |
 | [references/machines.md](references/machines.md) | 路徑對照、兩台電腦同步 / 分岔合併、GitHub Pages 推送與確認上線、本機測試、iOS 注意事項 |
 | [references/library.md](references/library.md) | 整批練習庫細節：課件 `--extra`、課程分類 `--course`、簡轉繁、**完整重建流程**、打包 |
 | [references/player.md](references/player.md) | 播放器功能細節、五線譜顯示規則、原譜圖版權、跟原曲一起播 (自動對齊與驗證) |
 | [references/quiz.md](references/quiz.md) | 測驗模式 (接法、校正延遲、判定規則、驗證) |
+| [references/piano.md](references/piano.md) | 電鋼琴頁 (轉換規則、指法、MIDI 判定、重建、驗證) |
 | [references/vocal.md](references/vocal.md) | 人聲練習 (重建指令、資料來源、判定、原曲對齊、羅馬拼音、自動扒譜、歌詞著作權) |
 
 第一次使用先裝套件：`python -m pip install pyguitarpro pillow opencc-python-reimplemented -q` (Windows 的 bash 沒有 `pip` 指令；pillow 給 make_pwa 畫圖示、opencc 給簡轉繁；人聲自動扒譜另外要 numpy + ffmpeg)。
@@ -49,7 +52,7 @@ python -X utf8 gp2lick.py single "<檔案>" [--track N] [--bars 21-24] --title "
 cd <SKILL>
 python -X utf8 gp2lick.py library "<GP根目錄>" -o "<scratchpad>/acg_lib" --extra examples/lick_side.json examples/lick_bend.json --course "<課程資料夾>" 基礎課
 ```
-- **每次重建都要同時帶 `--extra` 和 `--course`**，不然課件 / 基礎課分類會消失。重建 PWA 也要帶 `--vocal`。完整步驟、預期數字、課程切段規則見 [references/library.md](references/library.md)。
+- **每次重建都要同時帶 `--extra` 和 `--course`**，不然課件 / 基礎課分類會消失。重建 PWA 也要帶 `--piano` 和 `--vocal`。完整步驟、預期數字、課程切段規則見 [references/library.md](references/library.md)。
 - 輸出：`index.html` + `data/*.json` (本機用 `python -m http.server` 測)，以及 **`bundle.html` (所有資料內嵌的單一檔案)**。
 - **發佈用 `bundle.html`**：Artifact 的 `files` 附檔發佈 `data/*.json` 會被 Read 權限規則擋住，所以改用單一檔案 (838 個 lick 約 7.9 MB，上限 16 MB)。發佈前把 `<title>Lick 練習庫</title>` 改成具體名稱。
 - 另外複製一份 bundle.html 到 `<離線版>`，離線雙擊就能用。
@@ -72,11 +75,12 @@ python -X utf8 gp2lick.py library "<GP根目錄>" -o "<scratchpad>/acg_lib" --ex
 ## E. iPhone App (PWA)
 
 ```bash
-python -X utf8 make_pwa.py "<輸出>/bundle.html" -o "<git 工作目錄>" --name "ACG Lick 練習庫" --vocal "<人聲頁內容>"
+python -X utf8 piano2lib.py "<輸出>/bundle.html" -o "<scratchpad>/piano"
+python -X utf8 make_pwa.py "<輸出>/bundle.html" -o "<git 工作目錄>" --name "ACG Lick 練習庫" --piano "<scratchpad>/piano/piano_bundle.html" --vocal "<人聲頁內容>"
 ```
 - 原生 App 需要 Mac + Xcode + Apple 開發者帳號，使用者是 Windows，所以做成 PWA：Safari 開網址 → 分享 → 加入主畫面，開起來像 App、可離線 (sw.js 快取)。
 - **iPhone 的麥克風只在 HTTPS 下能用**，整個資料夾要放到 HTTPS 網站。上傳到外部網站 = 公開內容 (ACG 資料是課程教材)，先問使用者要放哪裡，不要自己發佈。
-- 已發佈在 GitHub Pages：https://saitor.github.io/lick/ (repo `saitor/lick`)。一定要帶 `--name "ACG Lick 練習庫"` (不然 manifest 名稱會變) 和 `--vocal`。
+- 已發佈在 GitHub Pages：https://saitor.github.io/lick/ (repo `saitor/lick`)。一定要帶 `--name "ACG Lick 練習庫"` (不然 manifest 名稱會變)、`--piano` 和 `--vocal` (少帶的分頁會從切換列和離線快取消失)。
 - **推送前先跟使用者確認**。git 工作目錄、登入、commit 作者、確認上線、本機測試、iOS 注意事項見 [references/machines.md](references/machines.md)。
 
 ## LICK 格式
@@ -132,3 +136,7 @@ GP 檔沒有存指法，程式用動態規劃選每個時間點的把位 (食指
 
 `vocal2lib.py` (抽 GP 人聲軌 + 歌詞) + `vocal_auto.py` (沒有人聲軌的歌自動扒譜) → `vocal_player.html` (音高圖、合成人聲示範、麥克風音準 / 節奏評分)。公開版不放歌詞 (著作權)，mp3 不進 bundle / GitHub。
 **做或改人聲練習前，先讀 [references/vocal.md](references/vocal.md)** (重建指令與預期數字、資料來源、變速、歌詞、聲區、判定、原曲對齊播放、羅馬拼音、自動扒譜、iPhone 人聲頁 `--vocal`)。
+
+## G. 電鋼琴練習 (piano.html，同一批歌曲)
+
+PWA 的「🎹 電鋼琴」分頁：同樣的歌 / 課 / 課件 / 網址 id，吉他音轉成鋼琴音 (推弦 → 彈推到的音、搥勾滑 → 圓滑、去掉悶音)，鍵盤動畫 + 右手建議指法 + 五線譜，測驗可用 **USB MIDI** (最準) / 錄音介面 / 麥克風。吉他頁有改 (新課件等) 時鋼琴頁要一起重做。**改鋼琴頁、使用者問電鋼琴接法 / 指法 / 判定時先讀 [references/piano.md](references/piano.md)**。

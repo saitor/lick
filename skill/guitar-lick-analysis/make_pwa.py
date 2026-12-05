@@ -1,10 +1,11 @@
 """把練習庫 bundle.html 做成 iPhone / Android 可以「加入主畫面」的 PWA 網頁 App。
 
 用法：
-  python -X utf8 make_pwa.py <bundle.html> -o <輸出資料夾> [--name "Lick 練習庫"] [--vocal <人聲練習.html>]
+  python -X utf8 make_pwa.py <bundle.html> -o <輸出資料夾> [--name "Lick 練習庫"] [--piano <piano_bundle.html>] [--vocal <人聲練習.html>]
 
---vocal：再加一頁 vocal.html (vocal2lib.py 的人聲練習，要先去掉 doctype/html/head/body)，
-         兩頁最上面都有「吉他 Lick ｜ 人聲練習」切換列。
+--piano：再加一頁 piano.html (piano2lib.py 把同一批 Lick 轉成電鋼琴練習)。
+--vocal：再加一頁 vocal.html (vocal2lib.py 的人聲練習，要先去掉 doctype/html/head/body)。
+有第二頁時，每頁最上面都有「吉他 Lick ｜ 電鋼琴 ｜ 人聲練習」切換列 (吉他 ↔ 電鋼琴切換時停在同一段)。
 
 輸出：index.html、manifest.webmanifest、sw.js (離線快取)、icon-180/192/512.png。
 整個資料夾放到任何 HTTPS 網站 (iPhone 的麥克風只在 HTTPS 下能用)。
@@ -26,13 +27,17 @@ HEAD = """<!doctype html>
 <link rel="icon" href="icon-192.png">
 </head><body>
 """
-NAV = """<nav style="display:flex;gap:8px;max-width:1080px;margin:0 auto 12px;font:500 .95rem 'Noto Sans TC',system-ui,sans-serif">
-<a href="./" style="{a0}">🎸 吉他 Lick</a><a href="vocal.html" style="{a1}">🎤 人聲練習</a></nav>
+# 分頁切換列：(連結, 文字)；吉他 / 電鋼琴兩頁用同一批歌曲 id，切換時帶上網址的 #s001-8 (TAIL 的 script)
+TABS = [('./', '🎸 吉他 Lick'), ('piano.html', '🎹 電鋼琴'), ('vocal.html', '🎤 人聲練習')]
+NAV_A = '<a href="{href}" style="{st}"{keep}>{txt}</a>'
+NAV = """<nav style="display:flex;flex-wrap:wrap;gap:8px;max-width:1080px;margin:0 auto 12px;font:500 .95rem 'Noto Sans TC',system-ui,sans-serif">
+{links}</nav>
 """
 NAV_ON = 'padding:6px 14px;border-radius:999px;text-decoration:none;background:var(--accent);color:#fff;border:1px solid var(--accent)'
 NAV_OFF = 'padding:6px 14px;border-radius:999px;text-decoration:none;color:var(--fg);border:1px solid var(--line);background:var(--panel)'
 TAIL = """
 <script>
+document.querySelectorAll('nav a[data-keep]').forEach(a=>a.addEventListener('click',()=>{a.href=a.getAttribute('href').split('#')[0]+location.hash;}));
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
@@ -90,28 +95,43 @@ def main():
     ap.add_argument('--name', default='Lick 練習庫')
     ap.add_argument('--short', default='Lick 練習')
     ap.add_argument('--vocal', help='人聲練習頁 (vocal2lib.py 產生、去掉 doctype 的 html)')
+    ap.add_argument('--piano', help='電鋼琴練習頁 (piano2lib.py 產生的 piano_bundle.html)')
     a = ap.parse_args()
     body = open(a.bundle, encoding='utf-8').read()
     if body.lstrip().lower().startswith('<!doctype'):
         sys.exit('bundle.html 已經是完整 HTML 文件，請給 gp2lick.py library 產生的 bundle.html')
     os.makedirs(a.out, exist_ok=True)
-    def nav(i):
-        if not a.vocal:
+    tabs = [x for x in TABS if x[0] == './' or (x[0] == 'piano.html' and a.piano) or (x[0] == 'vocal.html' and a.vocal)]
+
+    def nav(href):
+        if len(tabs) < 2:
             return ''
-        return NAV.format(a0=NAV_ON if i == 0 else NAV_OFF, a1=NAV_ON if i == 1 else NAV_OFF)
-    html = HEAD.format(short=a.short) + nav(0) + body + TAIL
+        return NAV.format(links=''.join(NAV_A.format(href=h, txt=n, st=NAV_ON if h == href else NAV_OFF,
+                                                     keep=' data-keep' if h in ('./', 'piano.html') else '') for h, n in tabs))
+    html = HEAD.format(short=a.short) + nav('./') + body + TAIL
     open(os.path.join(a.out, 'index.html'), 'w', encoding='utf-8', newline='\n').write(html)
     allhtml = html
     if a.vocal:
         vb = open(a.vocal, encoding='utf-8').read()
         if vb.lstrip().lower().startswith('<!doctype'):
             sys.exit('--vocal 要給去掉 doctype/html/head/body 的版本')
-        vh = HEAD.format(short=a.short) + nav(1) + vb + TAIL
+        vh = HEAD.format(short=a.short) + nav('vocal.html') + vb + TAIL
         open(os.path.join(a.out, 'vocal.html'), 'w', encoding='utf-8', newline='\n').write(vh)
         allhtml += vh
+    extra = ''
+    if a.piano:
+        pb = open(a.piano, encoding='utf-8').read()
+        if pb.lstrip().lower().startswith('<!doctype'):
+            sys.exit('--piano 要給 piano2lib.py 產生的 piano_bundle.html (沒有 doctype)')
+        ph = HEAD.format(short=a.short) + nav('piano.html') + pb + TAIL
+        open(os.path.join(a.out, 'piano.html'), 'w', encoding='utf-8', newline='\n').write(ph)
+        allhtml += ph
+        extra += "'piano.html',"
+    if a.vocal:
+        extra += "'vocal.html',"
     ver = hashlib.sha1(allhtml.encode('utf-8')).hexdigest()[:10]
     open(os.path.join(a.out, 'sw.js'), 'w', encoding='utf-8', newline='\n').write(
-        SW.replace('{ver}', ver).replace('{extra}', "'vocal.html'," if a.vocal else ''))
+        SW.replace('{ver}', ver).replace('{extra}', extra))
     man = {'name': a.name, 'short_name': a.short, 'lang': 'zh-Hant', 'start_url': './', 'scope': './',
            'display': 'standalone', 'background_color': '#eef1f4', 'theme_color': '#c8681c',
            'icons': [{'src': 'icon-192.png', 'sizes': '192x192', 'type': 'image/png'},

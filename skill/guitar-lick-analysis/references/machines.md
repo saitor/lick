@@ -21,7 +21,7 @@ SKILL.md 和其他 references 的指令一律用下面的**佔位名稱**；在�
 ## 哪台能做什麼
 
 - **舊電腦**：有原始 GP 資料，可以整包重建 (library.md 的完整重建流程、vocal.md 的人聲重建)。
-- **新電腦 / 雲端**：沒有原始資料，**不能整包重建**。只改 player 時，用腳本直接修補 `<git 工作目錄>/index.html` (和 `<離線版>`、`ACG_Lick_iPhone` 副本) 裡的播放器程式，再照 make_pwa 的算法改 sw.js 的 CACHE：`sha1(index.html + vocal.html)[:10]` (`CACHE='lick-<版本>'`)。2026-11-30 加 MG-300 說明就是這樣做的。
+- **新電腦 / 雲端**：沒有原始資料，**不能整包重建**。只改 player 時，用腳本直接修補 (改 piano_player.html 則重跑 piano2lib + make_pwa，見 [piano.md](piano.md)) `<git 工作目錄>/index.html` (和 `<離線版>`、`ACG_Lick_iPhone` 副本) 裡的播放器程式，再照 make_pwa 的算法改 sw.js 的 CACHE：`sha1(index.html + vocal.html + piano.html)[:10]` (依這個順序) (`CACHE='lick-<版本>'`)。2026-11-30 加 MG-300 說明就是這樣做的。
 
 ## 兩台同步 skill
 
