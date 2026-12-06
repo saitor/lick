@@ -592,7 +592,8 @@ function pianoNote(m,t,dur,vel,dest){
   lp.type='lowpass';lp.Q.value=0.4;const br=Math.min(15000,f*(5+6*vel)+900);
   lp.frequency.setValueAtTime(br,t);lp.frequency.setTargetAtTime(Math.min(br,f*2.2+500),t+0.01,0.2+0.5*Math.max(0,(72-m)/48));
   const pk=0.24*vel*(m<48?1.15:1),tau=Math.max(0.3,Math.min(2.2,1.9-(m-40)*0.028)),end=t+Math.max(0.05,dur);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(pk,t+0.004);g.gain.setTargetAtTime(pk*0.5,t+0.005,0.09);g.gain.setTargetAtTime(0,t+0.15,tau);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(pk,t+0.004);g.gain.setTargetAtTime(pk*0.5,t+0.005,0.09);if(end>t+0.15)g.gain.setTargetAtTime(0,t+0.15,tau);   /* 短音不排慢衰減，不然會蓋掉放開 */
+  
   g.gain.setTargetAtTime(0,end,0.05);
   o.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);g.connect(dest||bus);
   const ns=c.createBufferSource();ns.buffer=noise;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=Math.min(5000,f*3+300);bp.Q.value=0.8;
@@ -816,10 +817,10 @@ function expected(spb){
   const att=[],pit=[],sil=[],T=b=>b*spb;
   P.forEach(n=>{if(n.g)return;const g=P.find(q=>q.g&&q.tgt===n);att.push({t:T(g?g.t:n.t),t2:T(n.t),beat:n.t,poly:1,opt:n.soft});});
   att.sort((a,b)=>a.t-b.t);const M=[];
-  att.forEach(a=>{const p=M[M.length-1];if(p&&a.t-p.t<0.04){p.poly++;p.opt=p.opt&&a.opt;p.t2=Math.max(p.t2,a.t2);}else M.push(Object.assign({},a));});
+  att.forEach(a=>{const p=M[M.length-1];if(p&&(a.t-p.t<0.04||a.t-p.t2<0.04)){/* 同時按 / 倚音 + 主音和別的音同時 */p.poly++;p.opt=p.opt&&a.opt;p.t2=Math.max(p.t2,a.t2);}else M.push(Object.assign({},a));});
   P.forEach(n=>{if(n.g||n.soft)return;
     if(P.some(q=>q!==n&&q.t<Math.min(n.e,n.t+0.5)-0.01&&q.e>n.t+0.2))return;   // 同時有別的音在響：不檢查音高
-    if(T(n.e)-T(n.t)<0.08||n.m>96)return;
+    if(T(n.e)-T(n.t)<0.2||n.m>96)return;   // 太短的音前後音會混在一起，不查音高 (MIDI 才準)
     pit.push({t:T(n.t),t2:T(n.e),beat:n.t,midi:n.m});});
   const iv=P.map(n=>[n.t,n.e]).sort((a,b)=>a[0]-b[0]);let cur=0;
   iv.forEach(([s,e])=>{if(s-cur>=0.25)sil.push({t:T(cur),t2:T(s),beat:cur});cur=Math.max(cur,e);});
@@ -847,7 +848,7 @@ function analyze(x,sr,spb,Pz,pre){
   ons.forEach((o,j)=>{if(used.has(j)||o.weak||o.t<-0.1||o.t>TOTAL*spb+0.25||o.pk<ref-Pz.extra)return;
     if(E.att.some(a=>(a.poly>1||a.t2-a.t>0.01)&&o.t>a.t-0.02&&o.t<a.t2+0.05))return;   // 和弦 / 倚音 + 主音
     errs.push({beat:o.t/spb,type:'extra',msg:'多出一個音（碰到旁邊的鍵或多按一下）'});});
-  E.sil.forEach(s=>{const a=s.t+0.12,b=s.t2-0.03;if(b-a<0.05)return;let mx=-200;
+  E.sil.forEach(s=>{const a=s.t+0.2,b=s.t2-0.03;if(b-a<0.05)return;/* 制音器要 0.1～0.2 秒才完全停 */let mx=-200;
     for(let k=Math.floor((a+pre)/hop);k<Math.floor((b+pre)/hop);k++)if(k>=0&&k<Lv.length&&Lv[k]>mx)mx=Lv[k];
     if(mx>ref-Pz.rest)errs.push({beat:s.beat,type:'rest',msg:'休止時還有聲音（手沒放開，或踩了延音踏板）'});});
   const hit=E.att.filter(a=>a.on);

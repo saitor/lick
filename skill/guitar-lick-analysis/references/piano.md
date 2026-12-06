@@ -11,7 +11,7 @@ python -X utf8 make_pwa.py ... --piano "<scratchpad>/piano/piano_bundle.html" --
 ```
 - 來源可以是 `gp2lick.py library` 的 bundle.html，**也可以直接用已發佈的 index.html** (讀裡面的 `window.LICK_LIB`)，所以沒有原始 GP 資料的電腦也能更新鋼琴頁。
 - 吉他頁內容 (Lick、課件) 改了之後，鋼琴頁要跟著重跑 piano2lib + make_pwa，不然兩頁會不一致。
-- 預期輸出：`113 songs, 838 licks, 49370 notes, 1 empty` (空的那段 `s057 青春症候群・L3 輪撥獨立` 只有悶音，頁面會顯示說明)。
+- 預期輸出：`113 songs, 849 licks, 49699 notes, 1 empty` (空的那段 `s057 青春症候群・L3 輪撥獨立` 只有悶音，頁面會顯示說明)。
 - 頁面模板是 [../piano_player.html](../piano_player.html)，資料放在 `/*@@EMBED@@*/` 的位置 (`window.PIANO_LIB`)。
 
 ## 吉他 → 鋼琴的轉換 (piano2lib.py)
@@ -20,7 +20,7 @@ python -X utf8 make_pwa.py ... --piano "<scratchpad>/piano/piano_bundle.html" --
 |---|---|
 | 撥弦 / 搥 / 勾 / 點弦 / 滑到的音 | 各彈一個音；搥勾滑標「圓滑」(五線譜畫圓滑線) |
 | 延音 tie | 延長前一個音 |
-| 推弦 / 回弦 (bp 曲線) | 音高每變一個半音就彈新音 (標「吉他推弦改彈」)；預推直接彈推到的音 |
+| 推弦 / 回弦 (bp 曲線) | 音高每變一個半音就彈新音 (標「吉他推弦改彈」)；預推直接彈推到的音；推到的音不到 0.15 拍就換下一個音時拿掉 (不然會和下一個音黏在一起) |
 | 倚音 / 幽靈音 | 倚音 / 輕彈 |
 | 死音 x | 拿掉 |
 | 泛音 | 彈泛音的實際音高 |
@@ -43,5 +43,5 @@ python -X utf8 make_pwa.py ... --piano "<scratchpad>/piano/piano_bundle.html" --
 來源三種，延遲各自記：`pianoLatMidi` / `pianoLat` / `pianoLatMic`。紀錄 `pianoAttempts` / `pianoSessions`，速度 `pianoBpm`，都和吉他頁分開。
 
 - **MIDI** (Chrome / Edge / Android；iPhone 和 Safari 不支援 Web MIDI)：按鍵事件的 `timeStamp` 用 `getOutputTimestamp()` 換到音訊時間。每個音找同一個鍵、時間最近的按鍵 (±250 ms) → 時間誤差超過容許 = 節拍；找不到但附近有別的鍵 = 按錯鍵 (差整八度另外提示)；都沒有 = 漏彈；剩下的按鍵 = 多彈。倚音時間放寬。不判斷放開時間和力度。可勾「電腦發出我彈的聲音」(MIDI 鍵盤沒喇叭時)。
-- **錄音介面 / 麥克風**：同吉他頁的起音 (spectral flux) + YIN 音高，改成鋼琴的 expected()。鋼琴的差別：連奏時沒有安靜的時候，所以起音夠大聲 (前 5% 響度 -15 dB 內) 就算；新音起音常不到 3 dB，弱起音也拿來配對 (不算多彈)；倚音和主音的兩個起音不算多彈；YIN 上限 2300 Hz，高於 C7 不查音高，差一個八度以上的取樣當成沒抓到。
-- 驗證：`__pianoMidiTest({drop:[i], wrong:{i:半音}, shift:{i:秒}, extra:[[秒,MIDI]]})`、`__pianoSelfTest({drop, shift, detune, mic:true})` (OfflineAudioContext 用合成鋼琴聲跑錄音判定)。`#k001-2`、`#s001-8`、`#b001-1` 乾淨彈奏應該 0 錯 (麥克風模擬加房間回音會有 1～3 個多彈，跟吉他頁一樣)，漏一個音要抓到。
+- **錄音介面 / 麥克風**：同吉他頁的起音 (spectral flux) + YIN 音高，改成鋼琴的 expected()。鋼琴的差別：連奏時沒有安靜的時候，所以起音夠大聲 (前 5% 響度 -15 dB 內) 就算；新音起音常不到 3 dB，弱起音也拿來配對 (不算多彈)；倚音和主音的兩個起音不算多彈；YIN 上限 2300 Hz，高於 C7 和短於 0.2 秒的音不查音高，差一個八度以上的取樣當成沒抓到；休止從音結束 0.2 秒後才檢查 (制音器)；倚音 + 主音和同時按的別的音算同一下。
+- 驗證：`__pianoMidiTest({drop:[i], wrong:{i:半音}, shift:{i:秒}, extra:[[秒,MIDI]]})`、`__pianoSelfTest({drop, shift, detune, mic:true})` (OfflineAudioContext 用合成鋼琴聲跑錄音判定)。課件 13 句和 `#s001-8`、`#b001-1`、`#s010-3`、`#s030-2` 乾淨彈奏應該 0 錯 (麥克風模擬加房間回音會有 1～3 個多彈，跟吉他頁一樣)，漏一個音要抓到。
