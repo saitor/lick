@@ -24,6 +24,7 @@ description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .g
 | [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + piano.html + vocal.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
 | [examples/lick_side.js](examples/lick_side.js) | 看圖手寫 LICK 的範例 (Lick_side.jpg，課件第 1 句 C→G 滑音樂句)；`.json` 版給 `--extra` 用 |
 | [examples/lick_bend.js](examples/lick_bend.js) | 課件第 2 句 C→G 推弦樂句 (全音推弦、預推、放回、倚音雙音、三十二分滑音)；`.json` 版給 `--extra` 用 |
+| [examples/lesson_set2.py](examples/lesson_set2.py) | 課件第 3～13 句 (課程頻道的 11 張譜圖)：看圖寫的音符 → `build_lick` 自動產生指法 / 逐拍表，輸出 `examples/lesson2_01～11.json`；新增看圖課件建議照這個做法 |
 | [references/machines.md](references/machines.md) | 路徑對照、兩台電腦同步 / 分岔合併、GitHub Pages 推送與確認上線、本機測試、iOS 注意事項 |
 | [references/library.md](references/library.md) | 整批練習庫細節：課件 `--extra`、課程分類 `--course`、簡轉繁、**完整重建流程**、打包 |
 | [references/player.md](references/player.md) | 播放器功能細節、五線譜顯示規則、原譜圖版權、跟原曲一起播 (自動對齊與驗證) |
@@ -50,11 +51,11 @@ python -X utf8 gp2lick.py single "<檔案>" [--track N] [--bars 21-24] --title "
 
 ```bash
 cd <SKILL>
-python -X utf8 gp2lick.py library "<GP根目錄>" -o "<scratchpad>/acg_lib" --extra examples/lick_side.json examples/lick_bend.json --course "<課程資料夾>" 基礎課
+python -X utf8 gp2lick.py library "<GP根目錄>" -o "<scratchpad>/acg_lib" --extra examples/lick_side.json examples/lick_bend.json examples/lesson2_*.json --course "<課程資料夾>" 基礎課
 ```
 - **每次重建都要同時帶 `--extra` 和 `--course`**，不然課件 / 基礎課分類會消失。重建 PWA 也要帶 `--piano` 和 `--vocal`。完整步驟、預期數字、課程切段規則見 [references/library.md](references/library.md)。
 - 輸出：`index.html` + `data/*.json` (本機用 `python -m http.server` 測)，以及 **`bundle.html` (所有資料內嵌的單一檔案)**。
-- **發佈用 `bundle.html`**：Artifact 的 `files` 附檔發佈 `data/*.json` 會被 Read 權限規則擋住，所以改用單一檔案 (838 個 lick 約 7.9 MB，上限 16 MB)。發佈前把 `<title>Lick 練習庫</title>` 改成具體名稱。
+- **發佈用 `bundle.html`**：Artifact 的 `files` 附檔發佈 `data/*.json` 會被 Read 權限規則擋住，所以改用單一檔案 (849 個 lick 約 8 MB，上限 16 MB)。發佈前把 `<title>Lick 練習庫</title>` 改成具體名稱。
 - 另外複製一份 bundle.html 到 `<離線版>`，離線雙擊就能用。
 - 網址 `#s001-8` 直接開到第 1 首歌的第 8 個 lick (前綴 `k` 課件、`b` 課程、`s` 歌曲)。歌名、課名、說明一律轉繁體。
 
@@ -130,7 +131,7 @@ GP 檔沒有存指法，程式用動態規劃選每個時間點的把位 (食指
 
 - Lick_side.jpg (課件第 1 句) → https://claude.ai/artifact/3Sn5eVbV6VdsoPJHSFCunF；課件第 2 句 (推弦樂句) 在 https://saitor.github.io/lick/#k001-2
 - ACG 按歌名分类 (79 首 / 696 lick，舊版，沒有基礎課) → https://claude.ai/artifact/GGKyPyJf8kquD5cbHaEzNn
-- 目前完整版 (課件 2 + 基礎課 33 課 / 140 + ACG 79 首 / 696 = 838 lick)：`<離線版>`、iPhone https://saitor.github.io/lick/
+- 目前完整版 (課件 13 + 基礎課 33 課 / 140 + ACG 79 首 / 696 = 849 lick)：`<離線版>`、iPhone https://saitor.github.io/lick/
 
 ## F. 人聲練習 (ACG 歌手人聲版本，男偽音女)
 

@@ -83,7 +83,14 @@ def voice_notes(v, tune):
                 cur['e'] = min(cur['e'], tt)
             cur = {'t': tt, 'e': v['end'], 'm': m, 'f': f}
             out.append(cur)
-    return [o for o in out if o['e'] - o['t'] > 0.005]
+    # 推弦推到的音太短 (< 0.15 拍，例 推上去馬上換下一個音)：鋼琴上會變成兩個黏在一起的音，拿掉，前一個音延長
+    res = []
+    for o in out:
+        if o['f'] & F_BEND and o['e'] - o['t'] < 0.15 and res and abs(res[-1]['e'] - o['t']) < 1e-6:
+            res[-1]['e'] = o['e']
+            continue
+        res.append(o)
+    return [o for o in res if o['e'] - o['t'] > 0.005]
 
 
 def lick_piano(lk):
