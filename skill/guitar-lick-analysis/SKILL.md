@@ -1,6 +1,6 @@
 ---
 name: guitar-lick-analysis
-description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .gp3) 或譜圖 (五線譜 + TAB 圖片)，逐拍說明彈哪條弦哪一格、什麼音、節奏、技巧 (滑音/搥勾/推弦/悶音/泛音/輪撥/點弦/倚音)、建議指法，並做成有指板動畫 + Web Audio 合成吉他聲音的互動 Artifact。也能整批處理一整個資料夾 (例如 ACG 每首歌的 Lick练习\*.gp5，或每課一個 GP 檔的課程資料夾如基礎課 GTP曲谱) 做成可選歌選段的練習庫，並發佈成 iPhone PWA (GitHub Pages)。Use when the user gives a .gp/.gp5 file, a tab image (e.g. D:\Guitar\Lick\*.jpg), or a folder of licks and asks 每一拍怎麼彈 / 是什麼音 / 節奏 / 指法 / 動畫 / 播放聲音 / 分析所有 Lick. 也做 ACG 歌曲的人聲練習庫 (男偽音女：抽 GP5 人聲旋律 + 歌詞，音高圖 + 麥克風音準 / 節奏評分，vocal2lib.py)，Use when the user asks 人聲版本 / 唱歌練習 / 偽音 / 音準 / 練唱.
+description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .gp3) 或譜圖 (五線譜 + TAB 圖片)，逐拍說明彈哪條弦哪一格、什麼音、節奏、技巧 (滑音/搥勾/推弦/悶音/泛音/輪撥/點弦/倚音)、建議指法，並做成有指板動畫 + Web Audio 合成吉他聲音的互動 Artifact。也能整批處理一整個資料夾 (例如 ACG 每首歌的 Lick练习\*.gp5，或每課一個 GP 檔的課程資料夾如基礎課 GTP曲谱) 做成可選歌選段的練習庫，並發佈成 iPhone PWA (GitHub Pages)。Use when the user gives a .gp/.gp5 file, a tab image (e.g. D:\Guitar\Lick\*.jpg), or a folder of licks and asks 每一拍怎麼彈 / 是什麼音 / 節奏 / 指法 / 動畫 / 播放聲音 / 分析所有 Lick. 也做 ACG 歌曲的人聲練習庫 (男偽音女：抽 GP5 人聲旋律 + 歌詞，音高圖 + 麥克風音準 / 節奏評分，vocal2lib.py)，Use when the user asks 人聲版本 / 唱歌練習 / 偽音 / 音準 / 練唱. 也做同一批歌曲的電鋼琴練習頁 (piano2lib.py，鍵盤動畫 + 右手指法 + MIDI 測驗)，Use when the user asks 電鋼琴 / 鋼琴版本 / MIDI 鍵盤.
 ---
 
 # 吉他 Lick 分析 → 指板動畫 + 聲音
@@ -61,12 +61,13 @@ python -X utf8 gp2lick.py library "<GP根目錄>" -o "<scratchpad>/acg_lib" --ex
 
 ## C. 譜圖 (只有圖片)
 
-1. **讀譜**：先 Read 整張圖，再用 Pillow 放大每一小節 (`im.crop(...).resize(...)` 存到 scratchpad)。用 TAB 六條線的 y 座標判斷數字在第幾弦 (最上面 = 1 弦)。用五線譜交叉驗證音名 (吉他譜比實際聲音高一個八度)。
-2. **手寫 LICK** (格式見下)，參考 [examples/lick_side.js](examples/lick_side.js)，存成 scratchpad 的 `lick_xxx.js` (`window.LICK_EMBED={...}`，可以用 `const T=1/3` 之類的運算式)。
-3. `python -X utf8 gp2lick.py embed <lick_xxx.js> -o <scratchpad>/lick_xxx.html`，再發佈。
-4. 要放進練習庫的「課件」分類：另存 `.json`，重建時加進 `--extra` (見 [references/library.md](references/library.md))。
+1. **讀譜**：先 Read 整張圖，再用 Pillow 放大每一小節 (`im.crop(...).resize(...)` 存到 scratchpad)。用 TAB 六條線的 y 座標判斷數字在第幾弦 (最上面 = 1 弦)。用五線譜交叉驗證音名 (吉他譜比實際聲音高一個八度)。使用者一次給很多張時先比對去重。
+2. **寫音符 (建議)**：照 [examples/lesson_set2.py](examples/lesson_set2.py) 用 `n(拍, 長度, 弦, 格, bend=…, h=1, sl=1, gr=…, tap=1, …)` 寫，交給 `gp2lick.build_lick` 自動產生指法 / 逐拍表 / 練習重點，輸出 `.json`。
+   **或手寫完整 LICK** (格式見下)：參考 [examples/lick_side.js](examples/lick_side.js)，存成 scratchpad 的 `lick_xxx.js` (`window.LICK_EMBED={...}`，可以用 `const T=1/3` 之類的運算式)。
+3. 單一頁面：`python -X utf8 gp2lick.py embed <lick_xxx.js> -o <scratchpad>/lick_xxx.html`，再發佈。
+4. 放進練習庫的「課件」分類：`.json` 加進 `--extra`；沒有原始資料時直接附加到 index.html (見 [references/library.md](references/library.md))。寫完用播放器截 TAB 時間軸和原譜逐小節比對。
 
-譜上符號 → `k`：`/` `\` 滑音 `slide`、`h` 搥弦 `hammer`、`p` 勾弦 `pull`、`(5)` 接連結線 → `tie`、單獨 `(7)` 幽靈音 → `pick` + voice `vel:.3`、小字 → `grace`、`b` 推弦 → 音加 `bp:[[0,0],[0.25,2]]` (拍, 半音；full = 2、1/2 = 1)、`r` 回弦 → bp 最後回到 0、`~~~` → voice `vib:<開始拍>`、`x` → voice `dead:1`、P.M. → voice `pm:1`、`<12>` → voice `harm:'natural'` + 音 `hp:12`、音頭下的點 → voice `end` 縮短。
+譜上符號 → `k`：`/` `\` 滑音 `slide`、`h` 搥弦 `hammer`、`p` 勾弦 `pull`、`(5)` 接連結線 → `tie`、單獨 `(7)` 幽靈音 → `pick` + voice `vel:.3`、小字 → `grace`、`b` 推弦 → 音加 `bp:[[0,0],[0.25,2]]` (拍, 半音；full = 2、1/2 = 1)、`r` 回弦 → bp 最後回到 0、`~~~` → voice `vib:<開始拍>`、`x` → voice `dead:1`、P.M. → voice `pm:1`、`<12>` → voice `harm:'natural'` + 音 `hp:12`、音頭下的點 → voice `end` 縮短。播放器會把 bp / vib / tap 畫回標準記號 (推弦箭頭、波浪線、T)，見 [references/player.md](references/player.md)。
 
 ## D. 測驗模式 (錄音介面 / 麥克風，播放器內建)
 
@@ -83,6 +84,15 @@ python -X utf8 make_pwa.py "<輸出>/bundle.html" -o "<git 工作目錄>" --name
 - **iPhone 的麥克風只在 HTTPS 下能用**，整個資料夾要放到 HTTPS 網站。上傳到外部網站 = 公開內容 (ACG 資料是課程教材)，先問使用者要放哪裡，不要自己發佈。
 - 已發佈在 GitHub Pages：https://saitor.github.io/lick/ (repo `saitor/lick`)。一定要帶 `--name "ACG Lick 練習庫"` (不然 manifest 名稱會變)、`--piano` 和 `--vocal` (少帶的分頁會從切換列和離線快取消失)。
 - **推送前先跟使用者確認**。git 工作目錄、登入、commit 作者、確認上線、本機測試、iOS 注意事項見 [references/machines.md](references/machines.md)。
+
+## F. 人聲練習 (ACG 歌手人聲版本，男偽音女)
+
+`vocal2lib.py` (抽 GP 人聲軌 + 歌詞) + `vocal_auto.py` (沒有人聲軌的歌自動扒譜) → `vocal_player.html` (音高圖、合成人聲示範、麥克風音準 / 節奏評分)。公開版不放歌詞 (著作權)，mp3 不進 bundle / GitHub。
+**做或改人聲練習前，先讀 [references/vocal.md](references/vocal.md)** (重建指令與預期數字、資料來源、變速、歌詞、聲區、判定、原曲對齊播放、羅馬拼音、自動扒譜、iPhone 人聲頁 `--vocal`)。
+
+## G. 電鋼琴練習 (piano.html，同一批歌曲)
+
+PWA 的「🎹 電鋼琴」分頁：同樣的歌 / 課 / 課件 / 網址 id，吉他音轉成鋼琴音 (推弦 → 彈推到的音、搥勾滑 → 圓滑、去掉悶音)，鍵盤動畫 + 右手建議指法 + 五線譜，測驗可用 **USB MIDI** (最準) / 錄音介面 / 麥克風。吉他頁有改 (新課件等) 時鋼琴頁要一起重做。**改鋼琴頁、使用者問電鋼琴接法 / 指法 / 判定時先讀 [references/piano.md](references/piano.md)**。
 
 ## LICK 格式
 
@@ -132,12 +142,3 @@ GP 檔沒有存指法，程式用動態規劃選每個時間點的把位 (食指
 - Lick_side.jpg (課件第 1 句) → https://claude.ai/artifact/3Sn5eVbV6VdsoPJHSFCunF；課件第 2 句 (推弦樂句) 在 https://saitor.github.io/lick/#k001-2
 - ACG 按歌名分类 (79 首 / 696 lick，舊版，沒有基礎課) → https://claude.ai/artifact/GGKyPyJf8kquD5cbHaEzNn
 - 目前完整版 (課件 13 + 基礎課 33 課 / 140 + ACG 79 首 / 696 = 849 lick)：`<離線版>`、iPhone https://saitor.github.io/lick/
-
-## F. 人聲練習 (ACG 歌手人聲版本，男偽音女)
-
-`vocal2lib.py` (抽 GP 人聲軌 + 歌詞) + `vocal_auto.py` (沒有人聲軌的歌自動扒譜) → `vocal_player.html` (音高圖、合成人聲示範、麥克風音準 / 節奏評分)。公開版不放歌詞 (著作權)，mp3 不進 bundle / GitHub。
-**做或改人聲練習前，先讀 [references/vocal.md](references/vocal.md)** (重建指令與預期數字、資料來源、變速、歌詞、聲區、判定、原曲對齊播放、羅馬拼音、自動扒譜、iPhone 人聲頁 `--vocal`)。
-
-## G. 電鋼琴練習 (piano.html，同一批歌曲)
-
-PWA 的「🎹 電鋼琴」分頁：同樣的歌 / 課 / 課件 / 網址 id，吉他音轉成鋼琴音 (推弦 → 彈推到的音、搥勾滑 → 圓滑、去掉悶音)，鍵盤動畫 + 右手建議指法 + 五線譜，測驗可用 **USB MIDI** (最準) / 錄音介面 / 麥克風。吉他頁有改 (新課件等) 時鋼琴頁要一起重做。**改鋼琴頁、使用者問電鋼琴接法 / 指法 / 判定時先讀 [references/piano.md](references/piano.md)**。
