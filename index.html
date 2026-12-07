@@ -400,7 +400,7 @@ function drawStaff(svg,LS){
   const {ev,gr}=staffEvents();if(!ev.length)return 0;
   const all=ev.flatMap(e=>e.ns.map(o=>dia(o.m))).concat(gr.map(o=>dia(o.m)));
   const top=Math.max(38,...all),bot=Math.min(30,...all);
-  const SB=36+(top-30)*LS/2+30;              // 最下面那條線的 y
+  const SB=36+(top-30)*LS/2+30+(V.some(v=>v.vib!=null||v.n.some(n=>bendPts(n)))?LS*3.5:0);   // 最下面那條線的 y (有推弦 / 抖音記號時上面多留空間)
   const Y=d=>SB-(d-30)*LS/2,H=LS/2;
   const g=el('g',{class:'staff'},svg),ink='var(--fg)';
   for(let d=30;d<=38;d+=2)el('line',{x1:6,x2:tx(TOTAL)-10,y1:Y(d),y2:Y(d),stroke:'var(--muted)','stroke-width':1},g);
@@ -472,14 +472,34 @@ function drawStaff(svg,LS){
     if(n.k==='slide'){el('line',{x1:a.x+LS*0.8,y1:a.y,x2:b.x-LS*0.8,y2:b.y,stroke:ink,'stroke-width':1},g);return;}
     if(n.k==='hammer'||n.k==='pull'||n.k==='tie'){const yy=Math.min(a.y,b.y)-LS*1.1,mx=(a.x+b.x)/2;
       el('path',{d:`M${a.x+2} ${a.y-LS*0.7}Q${mx} ${yy-LS*1.2} ${b.x-2} ${b.y-LS*0.7}`,stroke:ink,fill:'none','stroke-width':1.1},g);}}));
+  // 推弦 (音頭右邊的小箭頭 + full / ½ / ¼) 和抖音 (五線譜上方波浪線)
+  V.forEach(v=>{v.n.forEach(n=>{const pts=bendPts(n),p=pos.get(n);if(!pts||!p||n.tr||n.out)return;
+      const yT=Math.min(p.y-LS*3,Y(38)-LS*0.5),t1=pts[pts.length-1][0]||0.25;
+      bendMarks(g,pts,p.x+LS*0.9,p.y-LS*0.3,yT,dt=>p.x+LS*0.9+Math.min(LS*5,Math.max(LS*1.6,(dt/t1)*LS*4)),ink,LS*1.05);});
+    if(v.vib!=null){const ps=v.n.map(n=>pos.get(n)).filter(Boolean);if(!ps.length)return;
+      const y=Math.min(Y(38)-LS*1.6,...ps.map(p=>p.y-LS*2.6));wave(g,Math.max(ps[0].x+LS,tx(v.vib)),tx(v.end)-LS,y,ink,LS*0.22);}});
   return SB+(30-bot)*LS/2+LS*4.5;
+}
+/* ---- 推弦 / 抖音記號 (五線譜和 TAB 共用) ---- */
+const BLAB=s=>{const q=Math.round(s/2*4)/4;return ({0.25:'1/4',0.5:'1/2',0.75:'3/4',1:'full',1.5:'1 1/2',2:'2'})[q]||String(q);};
+const bendPts=n=>n.bp||(n.k==='bend'?[[0,0],[0.25,n.st||2]]:null);
+function arrowHead(g,x,y,dir,c){const k=4;el('path',{d:dir>0?`M${x-k} ${y+k*1.6}L${x} ${y}L${x+k} ${y+k*1.6}Z`:`M${x-k} ${y-k*1.6}L${x} ${y}L${x+k} ${y-k*1.6}Z`,fill:c},g);}
+function wave(g,x1,x2,y,c,amp=2.6){if(x2-x1<8)return;let d=`M${x1} ${y}`;for(let x=x1,k=0;x<x2;x+=5,k++)d+=`Q${x+2.5} ${y+(k%2?amp:-amp)*1.6} ${x+5} ${y}`;el('path',{d,stroke:c,fill:'none','stroke-width':1.6},g);}
+// 推弦箭頭：從音往上彎到推到的高度 (標 full / ½ / ¼)、推住 = 虛線、放回 = 往下彎、預推 = 直的箭頭
+function bendMarks(g,pts,x0,y0,yT,xAt,c,fs){
+  let px=x0,py=y0,prev=pts[0][1];
+  const lab=(x,s)=>{const t=el('text',{x,y:yT-5,'font-size':fs,'text-anchor':'middle','font-weight':700,fill:c},g);t.textContent=BLAB(s);};
+  if(prev>0.2){el('line',{x1:x0,x2:x0,y1:y0,y2:yT+3,stroke:c,'stroke-width':1.4},g);arrowHead(g,x0,yT,1,c);lab(x0,prev);px=x0;py=yT;}
+  for(let k=1;k<pts.length;k++){const s=pts[k][1];const x=Math.max(xAt(pts[k][0]),px+12);
+    if(Math.abs(s-prev)<0.1){if(prev>0.2&&x-px>14){el('line',{x1:px+3,x2:x,y1:yT,y2:yT,stroke:c,'stroke-width':1.2,'stroke-dasharray':'4 3'},g);px=x;}continue;}
+    if(s>prev){el('path',{d:`M${px} ${py}Q${x} ${py} ${x} ${yT+5}`,stroke:c,fill:'none','stroke-width':1.4},g);arrowHead(g,x,yT,1,c);lab(x,s);py=yT;}
+    else{const ye=s>0.2?yT+10:y0;el('path',{d:`M${px} ${yT}Q${x} ${yT} ${x} ${ye-5}`,stroke:c,fill:'none','stroke-width':1.4},g);arrowHead(g,x,ye,-1,c);if(s>0.2)lab(x+12,s);py=ye;}
+    px=x;prev=s;}
 }
 function tabLabel(v,n,i){
   if(v.dead)return 'x';
   if(v.harm)return v.harm==='natural'?`<${n.f}>`:`${n.f}`;
   if(n.k==='tie'||v.vel<0.5&&n.k==='pick')return `(${n.f})`;
-  if(n.bp){const top=Math.max(...n.bp.map(p=>p[1]));let s=`${n.f}b${n.f+Math.round(top)}`;if(n.bp[n.bp.length-1][1]<top-0.01)s+='r';return s;}
-  if(n.k==='bend')return `${n.f}b${n.f+(n.st||2)}`;
   return String(n.f);
 }
 function drawTab(){
@@ -489,13 +509,13 @@ function drawTab(){
   let g=1;for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0.05&&d<g)g=d;}
   TW=Math.max(56,Math.min(150,30/g));
   $('scorewrap').hidden=!L.score;if(L.score)$('scoreimg').src=L.score;
-  TY0=40+(L.score?0:drawStaff(tab,10));
+  TY0=40+(L.score?0:drawStaff(tab,10))+(V.some(v=>v.n.some(n=>bendPts(n)))?14:0);
   const W=tx(TOTAL)+30,H=ty(NSTR)+50;
   tab.setAttribute('viewBox',`0 0 ${W} ${H}`);tab.style.width=W+'px';tab.style.maxWidth='none';
   ['T','A','B'].forEach((c,i)=>{const t=el('text',{x:24,y:ty(1)+(NSTR-1)*20*(i+0.7)/3+6,'font-size':15,'font-weight':800,fill:'var(--fg)','font-family':'Georgia,serif'},tab);t.textContent=c;});
   for(let s=1;s<=NSTR;s++)el('line',{x1:6,x2:tx(TOTAL)+6,y1:ty(s),y2:ty(s),stroke:'var(--line)','stroke-width':1.2},tab);
   MEAS.forEach((m,i)=>{el('line',{x1:tx(m.start)-10,x2:tx(m.start)-10,y1:ty(1),y2:ty(NSTR),stroke:'var(--muted)','stroke-width':1.5},tab);
-    const t=el('text',{x:tx(m.start)-6,y:ty(1)-22,'font-size':10,fill:'var(--muted)'},tab);t.textContent='M'+(i+1)+(m.num&&L.src?'':'' );});
+    const t=el('text',{x:tx(m.start)-6,y:ty(1)-34,'font-size':10,fill:'var(--muted)'},tab);t.textContent='M'+(i+1)+(m.num&&L.src?'':'' );});
   el('line',{x1:tx(TOTAL)-10,x2:tx(TOTAL)-10,y1:ty(1),y2:ty(NSTR),stroke:'var(--muted)','stroke-width':3},tab);
   (L.chords||[]).forEach(([c,b])=>{const t=el('text',{x:tx(b),y:14,'font-size':13,'font-weight':700,fill:'var(--fg)'},tab);t.textContent=c;});
   MEAS.forEach(m=>{const den=+String(m.ts).split('/')[1]||4,u=4/den;let k=0;for(let b=m.start;b<m.start+m.len-1e-6;b+=u,k++){const t=el('text',{x:tx(b),y:ty(NSTR)+26,'font-size':10,fill:'var(--muted)'},tab);t.textContent=k+1;}});
@@ -509,9 +529,12 @@ function drawTab(){
       const t=el('text',{x:x,y:ty(v.s)+5,'font-size':small?10:13,'font-weight':700,fill:vcol(v,n)},tab);t.textContent=label;
       if(i>0){const pv=v.n[i-1];const sym={slide:pv.f<n.f?'/':'\\',hammer:'h',pull:'p',tap:'t'}[n.k];
         if(sym){const s2=el('text',{x:(tx(pv.t)+x)/2+4,y:ty(v.s)-6,'font-size':10,fill:'var(--muted)'},tab);s2.textContent=sym;}}
+      if(n.k==='tap'){const tt=el('text',{x:x+2,y:ty(v.s)+18,'font-size':10,'font-weight':800,fill:'var(--hammer)'},tab);tt.textContent='T';}   // 點弦
       if(v.pm&&!pmShown&&v.s>=NSTR-2){pmShown=true;}
     });
-    if(v.vib!=null){const t=el('text',{x:tx(v.vib),y:ty(v.s)-8,'font-size':11,fill:'var(--bend)'},tab);t.textContent='~~';}
+    v.n.forEach(n=>{const pts=bendPts(n);if(!pts||n.tr||n.out)return;const w=String(n.f).length*8.5;
+      bendMarks(tab,pts,tx(n.t)+w+2,ty(v.s)-4,ty(1)-20,dt=>tx(n.t+dt),'var(--bend)',10);});
+    if(v.vib!=null)wave(tab,tx(v.vib)+4,tx(v.end)-8,ty(v.s)-12,'var(--bend)',2);
     if(v.n.some(n=>n.tr)){const t=el('text',{x:tx(v.n[0].t)+14,y:ty(v.s)-8,'font-size':11,fill:'var(--bend)'},tab);t.textContent='≋';}
   });
   // PM markers per measure-beat
