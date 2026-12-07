@@ -11,11 +11,11 @@
 
 ## 「課件」分類 (`--extra`)
 
-看圖手寫的 lick 另存成 `.json` (範例 [../examples/lick_side.json](../examples/lick_side.json))。`.js` 裡有 `T` 之類的運算式時，用 Python 把鍵加引號後 `eval(..., {'T':1/3})` 再 `json.dump`。整批時用 `--extra <json ...>` 放進選單最前面的「課件」，照給的順序排 (`#k001-1`、`#k001-2`…)。目前課件有 13 句：`examples/lick_side.json`、`examples/lick_bend.json`、`examples/lesson2_01～11.json` (由 `examples/lesson_set2.py` 產生)，**重建時全部都要帶** (照這個順序)。
+看圖手寫的 lick 另存成 `.json` (範例 [../examples/lick_side.json](../examples/lick_side.json))。`.js` 裡有 `T` 之類的運算式時，用 Python 把鍵加引號後 `eval(..., {'T':1/3})` 再 `json.dump`。整批時用 `--extra <json ...>` 放進選單最前面的「課件」，照給的順序排 (`#k001-1`、`#k001-2`…)。目前課件有 14 句：`examples/lick_side.json`、`examples/lick_bend.json`、`examples/lesson2_01～11.json` (由 `examples/lesson_set2.py` 產生)、`examples/lesson3_01.json` (由 `examples/lesson_set3.py` 產生)，**重建時全部都要帶** (照這個順序)。
 
-**看圖課件的建議做法 (2026-12-06 第 3～13 句)**：在 `examples/lesson_set2.py` 這種腳本裡用 `n(拍, 長度, 弦, 格, bend=…, h=1, sl=1, gr=…, tap=1, harm=1, dead=1)` 寫音符 (延音線連起來的音寫成一個長音)，`song()` 轉成 gp_reader 的中間格式後交給 `gp2lick.build_lick`，指法、逐拍表、練習重點自動產生，只要自己寫標題、`sub` 和「這段在練什麼」。使用者給的譜圖常有重複 (同一句不同軟體的截圖、不同速度)，先比對去重；**原譜圖不放上網站**。寫完用播放器截 TAB 時間軸和原譜逐小節比對。
+**看圖課件的建議做法 (2026-12-06 第 3～13 句、2026-12-07 第 14 句 `lesson_set3.py`)**：在 `examples/lesson_set2.py` 這種腳本裡用 `n(拍, 長度, 弦, 格, bend=…, h=1, sl=1, gr=…, tap=1, harm=1, dead=1)` 寫音符 (延音線連起來的音寫成一個長音)，`song()` 轉成 gp_reader 的中間格式後交給 `gp2lick.build_lick`，指法、逐拍表、練習重點自動產生，只要自己寫標題、`sub` 和「這段在練什麼」。使用者給的譜圖常有重複 (同一句不同軟體的截圖、不同速度)，先比對去重；**原譜圖不放上網站**。寫完用播放器截 TAB 時間軸和原譜逐小節比對。
 
-**沒有原始資料時新增課件** (2026-12-01 第 2 句、2026-12-06 第 3～13 句都是這樣加的)：把 `.json` 直接附加到 `<git 工作目錄>/index.html` 裡 `window.LICK_LIB` 的 `songs.k001.licks` 和 `index` 的 k001 條目 (`{name, bars, bpm, tech}`)，用 `json.dumps(..., ensure_ascii=False, separators=(',',':')).replace('</', '<\\/')` 寫回 (先確認原本的內容 round-trip 一模一樣)，再重跑 piano2lib + make_pwa (鋼琴頁也要有新課件；做法見下面「沒有原始資料、只改了頁面」)，或至少改 sw.js 的 CACHE (算法見 machines.md)。
+**沒有原始資料時新增課件** (2026-12-01 第 2 句、2026-12-06 第 3～13 句、2026-12-07 第 14 句都是這樣加的)：把 `.json` 直接附加到 `<git 工作目錄>/index.html` 裡 `window.LICK_LIB` 的 `songs.k001.licks` 和 `index` 的 k001 條目 (`{name, bars, bpm, tech}`)，用 `json.dumps(..., ensure_ascii=False, separators=(',',':')).replace('</', '<\\/')` 寫回 (先確認原本的內容 round-trip 一模一樣)，再重跑 piano2lib + make_pwa (鋼琴頁也要有新課件；做法見下面「沒有原始資料、只改了頁面」)，或至少改 sw.js 的 CACHE (算法見 machines.md)。
 
 ## 課程分類 (`--course <資料夾> <分類名稱>`)
 
@@ -29,7 +29,7 @@
 
 ```bash
 S=<scratchpad>; cd <SKILL>
-python -X utf8 gp2lick.py library "<GP根目錄>" -o "$S/acg_lib" --extra examples/lick_side.json examples/lick_bend.json examples/lesson2_*.json \
+python -X utf8 gp2lick.py library "<GP根目錄>" -o "$S/acg_lib" --extra examples/lick_side.json examples/lick_bend.json examples/lesson2_*.json examples/lesson3_*.json \
   --course "<課程資料夾>" 基礎課
 cp "$S/acg_lib/bundle.html" "<離線版>"
 python -X utf8 piano2lib.py "$S/acg_lib/bundle.html" -o "$S/piano"
@@ -39,5 +39,5 @@ python -X utf8 make_pwa.py "$S/acg_lib/bundle.html" -o "<git 工作目錄>" --na
 - **`--piano` 和 `--vocal` 一定要帶**，不然切換列少了那一頁、sw.js 不快取它。人聲沒改時，`<人聲頁內容>` = 把 repo 現有 vocal.html 去掉開頭到 `</nav>\n` (make_pwa 的 HEAD + 切換列) 和結尾的 `M.TAIL` 剩下的部分。
 - **沒有原始資料、只改了頁面 / 切換列時**：同樣把 repo 的 index.html 去掉 HEAD + 切換列 + TAIL 當 bundle，`piano2lib.py` 直接讀 repo 的 index.html，再跑 make_pwa 到 scratchpad，只複製 index.html / piano.html / vocal.html / sw.js 回 repo (圖示、manifest 不用動)，用 `git diff --stat` 確認 index / vocal 只改了切換列那幾行。2026-12-04 加電鋼琴頁就是這樣做的。
 - 歌曲 Lick 會帶 `orig` (在整首 GP 的位置)，歌曲帶 `dir` / `on` / `pcs` (跟原曲一起播用，見 [player.md](player.md))；bundle 約 8.8 MB。
-- 預期輸出 `113 songs, 849 licks, 0 errors` (數字變了要同步改 GitHub README)。之後照 [machines.md](machines.md) 的發佈與推送 (先問使用者)。
+- 預期輸出 `113 songs, 850 licks, 0 errors` (數字變了要同步改 GitHub README)。之後照 [machines.md](machines.md) 的發佈與推送 (先問使用者)。
 - 有打包檔 (`<Lick資料夾>/guitar-lick-pack_<日期>.zip`) 的話一起重包：skill 資料夾 (去掉 `__pycache__`)、iPhone 資料夾 (去掉 `.git`)、離線 HTML、README.txt、install.ps1。PowerShell `Compress-Archive` 常因檔案被鎖而失敗，改用 Python `zipfile`。
