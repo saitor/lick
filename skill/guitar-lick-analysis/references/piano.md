@@ -11,7 +11,7 @@ python -X utf8 make_pwa.py ... --piano "<scratchpad>/piano/piano_bundle.html" --
 ```
 - 來源可以是 `gp2lick.py library` 的 bundle.html，**也可以直接用已發佈的 index.html** (讀裡面的 `window.LICK_LIB`)，所以沒有原始 GP 資料的電腦也能更新鋼琴頁。
 - 吉他頁內容 (Lick、課件) 改了之後，鋼琴頁要跟著重跑 piano2lib + make_pwa，不然兩頁會不一致。
-- 預期輸出：`113 songs, 850 licks, 49731 notes, 1 empty` (空的那段 `s057 青春症候群・L3 輪撥獨立` 只有悶音，頁面會顯示說明)。
+- 預期輸出：`114 songs, 862 licks, 50268 notes, 1 empty` (空的那段 `s057 青春症候群・L3 輪撥獨立` 只有悶音，頁面會顯示說明)。
 - 頁面模板是 [../piano_player.html](../piano_player.html)，資料放在 `/*@@EMBED@@*/` 的位置 (`window.PIANO_LIB`)。
 
 ## 吉他 → 鋼琴的轉換 (piano2lib.py)
