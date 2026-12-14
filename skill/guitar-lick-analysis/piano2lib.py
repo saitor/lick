@@ -128,7 +128,7 @@ def lick_piano(lk):
         'rows': [[x.get('m'), x.get('b'), r(x.get('from', 0)), r(x.get('to', 0)), x.get('chord') or '',
                   x.get('note') or '', x.get('rh') or '', 1 if x.get('rest') else 0] for x in (lk.get('rows') or [])],
     }
-    for k in ('swing', 'swing16'):
+    for k in ('swing', 'swing16', 'flats'):
         if lk.get(k):
             out[k] = 1
     if lk.get('tripletMeasures'):

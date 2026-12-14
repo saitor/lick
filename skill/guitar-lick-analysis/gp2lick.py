@@ -801,12 +801,13 @@ def orig_pos(tmg, bar, total):
     return out
 
 
-def build_library(root, outdir, extras=None, courses=None):
+def build_library(root, outdir, extras=None, courses=None, extra_groups=None):
     os.makedirs(os.path.join(outdir, 'data'), exist_ok=True)
     index, errors, bundle = [], [], {}
-    if extras:  # 手寫 / 看圖分析的 lick (.json)，放在最前面的「課件」分類
+    groups = ([('課件', extras)] if extras else []) + [(g[0], g[1:]) for g in (extra_groups or [])]
+    for gi, (gname, paths) in enumerate(groups, 1):  # 手寫 / 看圖分析的 lick (.json)，放在最前面的「課件」分類 (k001、k002…)
         ex = []
-        for pth in extras:
+        for pth in paths:
             lk = json.load(open(pth, encoding='utf-8'))
             sc = lk.get('score')
             if sc and not sc.startswith('data:'):  # 原譜圖片 (相對於 .json)：嵌成 data URI，頁面直接顯示原圖、不畫五線譜
@@ -814,10 +815,11 @@ def build_library(root, outdir, extras=None, courses=None):
                 mime = 'image/png' if ip.lower().endswith('.png') else 'image/jpeg'
                 lk['score'] = f"data:{mime};base64,{base64.b64encode(open(ip, 'rb').read()).decode()}"
             ex.append(lk)
-        bundle['k001'] = {'song': '課件', 'series': '課件', 'licks': ex}
-        with open(os.path.join(outdir, 'data', 'k001.json'), 'w', encoding='utf-8') as fp:
-            json.dump(bundle['k001'], fp, ensure_ascii=False, separators=(',', ':'))
-        index.append({'id': 'k001', 'series': '課件', 'song': '課件',
+        key = f'k{gi:03d}'
+        bundle[key] = {'song': gname, 'series': '課件', 'licks': ex}
+        with open(os.path.join(outdir, 'data', key + '.json'), 'w', encoding='utf-8') as fp:
+            json.dump(bundle[key], fp, ensure_ascii=False, separators=(',', ':'))
+        index.append({'id': key, 'series': '課件', 'song': gname,
                       'licks': [{'name': lk['title'], 'bars': f"{len(lk.get('measures') or []) or round(lk['total'] / (lk.get('beatsPerBar') or 4))} 小節",
                                  'bpm': lk['bpm'], 'tech': sorted({t for r in lk['rows'] for t in r.get('tech', [])})} for lk in ex]})
     for ci, (cdir, cname) in enumerate(courses or []):  # 課程資料夾：一課一條，id b001、c001…
@@ -906,6 +908,8 @@ def main():
     ap.add_argument('--title')
     ap.add_argument('--sub')
     ap.add_argument('--extra', nargs='*', help='library：額外放進「課件」分類的 LICK .json')
+    ap.add_argument('--extra-group', nargs='+', action='append', metavar='NAME_OR_JSON',
+                    help='library：課件裡另一組 (k002、k003…)，第一個是名稱，後面是 .json，例 --extra-group 樂理 examples/theory_*.json')
     ap.add_argument('--course', nargs=2, action='append', metavar=('DIR', 'NAME'),
                     help='library：課程資料夾 (每課一個 GP 檔) 做成一個分類，例 --course "D:/.../GTP曲谱" 基礎課')
     a = ap.parse_args()
@@ -930,7 +934,7 @@ def main():
         open(a.out, 'w', encoding='utf-8').write(html)
         print('wrote', a.out, len(html), 'bytes')
     else:
-        index, errors = build_library(a.path, a.out, a.extra, a.course)
+        index, errors = build_library(a.path, a.out, a.extra, a.course, a.extra_group)
         n = sum(len(s['licks']) for s in index)
         print(f'{len(index)} songs, {n} licks, {len(errors)} errors')
         for f, e in errors[:20]:
