@@ -21,7 +21,8 @@ description: 分析吉他 lick / 樂句：Guitar Pro 檔 (.gp / .gp5 / .gp4 / .g
 | [vocal_auto.py](vocal_auto.py) | 沒有 GP 人聲軌的歌：從伴奏 mp3 自動扒人聲旋律 (需要 numpy + ffmpeg)，見 F 節 |
 | [piano2lib.py](piano2lib.py) | 同一批 Lick → **電鋼琴練習頁** (吉他技巧轉成鋼琴、右手建議指法)，輸出 piano_bundle.html；見 [references/piano.md](references/piano.md) |
 | [piano_player.html](piano_player.html) | 電鋼琴播放器 (鍵盤動畫、五線譜 + 鋼琴捲軸、合成鋼琴聲、MIDI / 錄音介面 / 麥克風測驗、跟原曲一起播) |
-| [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + piano.html + vocal.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
+| [interval_player.html](interval_player.html) | **音程練習頁** (聽兩個合成吉他音選音程、分階段 ①～⑩、上行 / 下行 / 同時、答錯可比較、指板畫出兩個音、各音程正確率、參考歌可自訂)；固定頁面沒有資料，make_pwa 每次自動輸出成 interval.html，見 H 節 |
+| [make_pwa.py](make_pwa.py) | 練習庫 bundle.html → iPhone / Android「加入主畫面」的 PWA 資料夾 (index.html + piano.html + vocal.html + interval.html + manifest + sw.js 離線快取 + 圖示)，見 E 節 |
 | [examples/lick_side.js](examples/lick_side.js) | 看圖手寫 LICK 的範例 (Lick_side.jpg，課件第 1 句 C→G 滑音樂句)；`.json` 版給 `--extra` 用 |
 | [examples/lick_bend.js](examples/lick_bend.js) | 課件第 2 句 C→G 推弦樂句 (全音推弦、預推、放回、倚音雙音、三十二分滑音)；`.json` 版給 `--extra` 用 |
 | [examples/lesson_set2.py](examples/lesson_set2.py) | 課件第 3～13 句 (課程頻道的 11 張譜圖)：看圖寫的音符 → `build_lick` 自動產生指法 / 逐拍表，輸出 `examples/lesson2_01～11.json`；新增看圖課件建議照這個做法 |
@@ -84,7 +85,7 @@ python -X utf8 make_pwa.py "<輸出>/bundle.html" -o "<git 工作目錄>" --name
 ```
 - 原生 App 需要 Mac + Xcode + Apple 開發者帳號，使用者是 Windows，所以做成 PWA：Safari 開網址 → 分享 → 加入主畫面，開起來像 App、可離線 (sw.js 快取)。
 - **iPhone 的麥克風只在 HTTPS 下能用**，整個資料夾要放到 HTTPS 網站。上傳到外部網站 = 公開內容 (ACG 資料是課程教材)，先問使用者要放哪裡，不要自己發佈。
-- 已發佈在 GitHub Pages：https://saitor.github.io/lick/ (repo `saitor/lick`)。一定要帶 `--name "ACG Lick 練習庫"` (不然 manifest 名稱會變)、`--piano` 和 `--vocal` (少帶的分頁會從切換列和離線快取消失)。
+- 已發佈在 GitHub Pages：https://saitor.github.io/lick/ (repo `saitor/lick`)。一定要帶 `--name "ACG Lick 練習庫"` (不然 manifest 名稱會變)、`--piano` 和 `--vocal` (少帶的分頁會從切換列和離線快取消失)；音程練習頁自動帶。
 - **推送前先跟使用者確認**。git 工作目錄、登入、commit 作者、確認上線、本機測試、iOS 注意事項見 [references/machines.md](references/machines.md)。
 
 ## F. 人聲練習 (ACG 歌手人聲版本，男偽音女)
@@ -95,6 +96,15 @@ python -X utf8 make_pwa.py "<輸出>/bundle.html" -o "<git 工作目錄>" --name
 ## G. 電鋼琴練習 (piano.html，同一批歌曲)
 
 PWA 的「🎹 電鋼琴」分頁：同樣的歌 / 課 / 課件 / 網址 id，吉他音轉成鋼琴音 (推弦 → 彈推到的音、搥勾滑 → 圓滑、去掉悶音)，鍵盤動畫 + 右手建議指法 + 五線譜，測驗可用 **USB MIDI** (最準) / 錄音介面 / 麥克風。吉他頁有改 (新課件等) 時鋼琴頁要一起重做。**改鋼琴頁、使用者問電鋼琴接法 / 指法 / 判定時先讀 [references/piano.md](references/piano.md)**。
+
+## H. 音程練習 (interval.html)
+
+PWA 的「🎵 音程練習」分頁 = [interval_player.html](interval_player.html) (不用建庫，make_pwa 每次都會輸出，不用帶參數)。2026-12-16 加入 (使用者在 teoria.com 練音程聽不出來)。
+- 出題：低音隨機挑 2～6 弦 0～9 格 (MIDI ≥ 43、高音不超過 1 弦 15 格；2 弦當低音時不出大於五度的音程)，高音位置同一條弦 (差 ≤ 7 格) 優先，不然挑跨弦少、往琴身方向的指型；其他位置畫虛線圈。
+- 音名照音程的字母距離拼 (大三度 A♭→C，不是 G#→C)；黑鍵主音挑升 / 降記號裡比較簡單的。
+- 階段 ① 八度 vs 大三度 → ② +五度 → ③ +小三度 → … → ⑩ 全部；一輪 10 題全對才出「進下一階段」。答錯不算分，可以「▶ 你選的」比較再選。
+- localStorage：`ivCfg` 設定、`ivStats` 每個音程 {r 答對, t 總數, c 聽成什麼}、`ivMine` 使用者自己的參考歌。參考歌只寫歌名 + 唱名，不放歌詞。
+- 只改了這頁時：照 library.md「沒有原始資料、只改了頁面」的做法重跑 make_pwa，複製 interval.html + sw.js 回 repo。
 
 ## LICK 格式
 

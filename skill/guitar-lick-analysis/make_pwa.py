@@ -3,6 +3,8 @@
 用法：
   python -X utf8 make_pwa.py <bundle.html> -o <輸出資料夾> [--name "Lick 練習庫"] [--piano <piano_bundle.html>] [--vocal <人聲練習.html>]
 
+音程練習頁 (interval.html) 用同資料夾的 interval_player.html，不用帶參數，每次都會輸出。
+
 --piano：再加一頁 piano.html (piano2lib.py 把同一批 Lick 轉成電鋼琴練習)。
 --vocal：再加一頁 vocal.html (vocal2lib.py 的人聲練習，要先去掉 doctype/html/head/body)。
 有第二頁時，每頁最上面都有「吉他 Lick ｜ 電鋼琴 ｜ 人聲練習」切換列 (吉他 ↔ 電鋼琴切換時停在同一段)。
@@ -28,7 +30,9 @@ HEAD = """<!doctype html>
 </head><body>
 """
 # 分頁切換列：(連結, 文字)；吉他 / 電鋼琴兩頁用同一批歌曲 id，切換時帶上網址的 #s001-8 (TAIL 的 script)
-TABS = [('./', '🎸 吉他 Lick'), ('piano.html', '🎹 電鋼琴'), ('vocal.html', '🎤 人聲練習')]
+TABS = [('./', '🎸 吉他 Lick'), ('piano.html', '🎹 電鋼琴'), ('vocal.html', '🎤 人聲練習'), ('interval.html', '🎵 音程練習')]
+# 音程練習頁是固定頁面 (沒有資料)，跟 make_pwa.py 放在同一個資料夾，每次都會一起輸出
+INTERVAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interval_player.html')
 NAV_A = '<a href="{href}" style="{st}"{keep}>{txt}</a>'
 NAV = """<nav style="display:flex;flex-wrap:wrap;gap:8px;max-width:1080px;margin:0 auto 12px;font:500 .95rem 'Noto Sans TC',system-ui,sans-serif">
 {links}</nav>
@@ -101,7 +105,8 @@ def main():
     if body.lstrip().lower().startswith('<!doctype'):
         sys.exit('bundle.html 已經是完整 HTML 文件，請給 gp2lick.py library 產生的 bundle.html')
     os.makedirs(a.out, exist_ok=True)
-    tabs = [x for x in TABS if x[0] == './' or (x[0] == 'piano.html' and a.piano) or (x[0] == 'vocal.html' and a.vocal)]
+    tabs = [x for x in TABS if x[0] == './' or (x[0] == 'piano.html' and a.piano) or (x[0] == 'vocal.html' and a.vocal)
+            or (x[0] == 'interval.html' and os.path.exists(INTERVAL))]
 
     def nav(href):
         if len(tabs) < 2:
@@ -129,6 +134,11 @@ def main():
         extra += "'piano.html',"
     if a.vocal:
         extra += "'vocal.html',"
+    if os.path.exists(INTERVAL):
+        ih = HEAD.format(short=a.short) + nav('interval.html') + open(INTERVAL, encoding='utf-8').read() + TAIL
+        open(os.path.join(a.out, 'interval.html'), 'w', encoding='utf-8', newline='\n').write(ih)
+        allhtml += ih
+        extra += "'interval.html',"
     ver = hashlib.sha1(allhtml.encode('utf-8')).hexdigest()[:10]
     open(os.path.join(a.out, 'sw.js'), 'w', encoding='utf-8', newline='\n').write(
         SW.replace('{ver}', ver).replace('{extra}', extra))

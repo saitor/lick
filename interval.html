@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lick 練習">
+<meta name="theme-color" content="#c8681c">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+</head><body>
+<nav style="display:flex;flex-wrap:wrap;gap:8px;max-width:1080px;margin:0 auto 12px;font:500 .95rem 'Noto Sans TC',system-ui,sans-serif">
+<a href="./" style="padding:6px 14px;border-radius:999px;text-decoration:none;color:var(--fg);border:1px solid var(--line);background:var(--panel)" data-keep>🎸 吉他 Lick</a><a href="piano.html" style="padding:6px 14px;border-radius:999px;text-decoration:none;color:var(--fg);border:1px solid var(--line);background:var(--panel)" data-keep>🎹 電鋼琴</a><a href="vocal.html" style="padding:6px 14px;border-radius:999px;text-decoration:none;color:var(--fg);border:1px solid var(--line);background:var(--panel)">🎤 人聲練習</a><a href="interval.html" style="padding:6px 14px;border-radius:999px;text-decoration:none;background:var(--accent);color:#fff;border:1px solid var(--accent)">🎵 音程練習</a></nav>
+<title>音程練習</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* 音程聽力練習：設定 → 出題 / 作答 → 指板 (答案的兩個音在哪) → 各音程正確率 → 參考歌 */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#1b2330; --muted:#5d6878; --line:#d3d9e1; --grid:#e6eaef;
+  --accent:#c8681c; --lo:#2f6fc0; --hi:#c8681c; --good:#2a8a4a; --bad:#c8323c; --wood:#f3e6d3; --fret:#b9a183; --str:#8a7a66;
+  --display:"Barlow Condensed","Noto Sans TC",system-ui,sans-serif;
+  --body:"Noto Sans TC",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#11151b; --panel:#1a2029; --fg:#e5e9ef; --muted:#9aa5b4; --line:#2c3440; --grid:#232a35;
+  --accent:#f0954a; --lo:#5fa0f0; --hi:#f0954a; --good:#5cc47e; --bad:#f06470; --wood:#2a2219; --fret:#6b5a45; --str:#a89880; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1080px;margin:0 auto;display:grid;gap:18px}
+h1{font-family:var(--display);font-size:2.2rem;line-height:1.05;margin:0;letter-spacing:.01em}
+h2{font-family:var(--display);font-size:1.35rem;margin:0 0 8px;letter-spacing:.02em}
+.sub{color:var(--muted);margin:4px 0 0;max-width:72ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.row+.row{margin-top:10px}
+.lbl{color:var(--muted);font-size:.9rem;min-width:4.5em}
+button,select{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:7px 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.tg{font-family:var(--mono);min-width:3.4em;padding:6px 10px}
+button.tg[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.92rem}
+.mono{font-family:var(--mono)}
+.stage{display:grid;gap:14px}
+.status{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-family:var(--mono);color:var(--muted)}
+.status b{color:var(--fg)}
+.answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.answers button{padding:12px 8px;text-align:center;line-height:1.25}
+.answers button b{display:block;font-family:var(--mono);font-size:1.25rem}
+.answers button small{display:block;color:var(--muted);font-size:.78rem}
+.answers button .hint{display:block;font-size:.72rem;color:var(--muted);margin-top:4px;line-height:1.3}
+.answers button.ok{background:var(--good);border-color:var(--good);color:#fff;opacity:1}
+.answers button.ng{background:var(--bad);border-color:var(--bad);color:#fff;opacity:1}
+.answers button.ok small,.answers button.ng small,.answers button.ok .hint,.answers button.ng .hint{color:#fff}
+.fb{min-height:1.6em;font-size:1.05rem}
+.fb .good{color:var(--good);font-weight:700}.fb .bad{color:var(--bad);font-weight:700}
+.cmp{display:flex;flex-wrap:wrap;gap:8px}
+.scroll{overflow-x:auto}
+svg text{font-family:var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500}
+.bar{display:inline-block;width:90px;height:8px;border-radius:4px;background:var(--grid);vertical-align:middle;margin-right:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--good)}
+details summary{cursor:pointer;color:var(--accent);font-weight:500}
+details ol,details ul{margin:8px 0 0;padding-left:20px;color:var(--muted);display:grid;gap:4px;max-width:80ch}
+details b{color:var(--fg)}
+input.my{font:inherit;width:100%;min-width:12em;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+.lvl{padding:10px 12px;border-radius:8px;background:var(--grid);margin-top:10px}
+@media (max-width:600px){h1{font-size:1.8rem}.answers{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.lbl{min-width:0;flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>音程練習</h1>
+  <p class="sub">聽兩個吉他音，選出它們差多少。答完會在指板上畫出這兩個音的位置，邊聽邊記指板上的「距離」。</p>
+</header>
+
+<section class="panel">
+  <div class="row"><span class="lbl">階段</span>
+    <select id="preset" aria-label="選擇練習階段"></select>
+    <span class="sub" id="presetNote" style="margin:0"></span></div>
+  <div class="row"><span class="lbl">音程</span><div class="row" id="ivSel" style="gap:6px"></div></div>
+  <div class="row"><span class="lbl">方向</span>
+    <button class="tg" data-dir="up" aria-pressed="true">上行</button>
+    <button class="tg" data-dir="down" aria-pressed="false">下行</button>
+    <button class="tg" data-dir="harm" aria-pressed="false">同時</button></div>
+  <div class="row"><span class="lbl">速度</span>
+    <select id="speed" aria-label="兩個音的間隔"><option value="1.1">慢</option><option value="0.75" selected>中</option><option value="0.45">快</option></select>
+    <span class="lbl" style="min-width:0">一輪</span>
+    <select id="roundN" aria-label="一輪幾題"><option value="10" selected>10 題</option><option value="20">20 題</option><option value="0">不限</option></select>
+    <label><input type="checkbox" id="hints"> 按鈕上顯示參考歌</label>
+    <label><input type="checkbox" id="autoNext" checked> 答對自動下一題</label></div>
+</section>
+
+<section class="panel stage">
+  <div class="row">
+    <button class="primary" id="start">▶ 開始</button>
+    <button id="replay" disabled>🔁 再聽一次</button>
+    <button id="walk" disabled title="從第一個音照音階一步一步走到第二個音">🪜 用音階走一次</button>
+    <button id="next" disabled>下一題 ⏭</button>
+  </div>
+  <div class="status"><span>第 <b id="qn">0</b><span id="qt"></span> 題</span><span>答對 <b id="right">0</b></span><span>連對 <b id="streak">0</b></span><span id="dirTxt"></span></div>
+  <div class="answers" id="answers"></div>
+  <div class="fb" id="fb" aria-live="polite">先選好要練的音程，按「開始」。</div>
+  <div class="cmp" id="cmp" hidden></div>
+  <div class="lvl" id="lvl" hidden></div>
+</section>
+
+<section class="panel">
+  <h2>指板上的位置</h2>
+  <p class="sub" id="fbTxt" style="margin:0 0 8px">答完之後，這裡會畫出兩個音：<b style="color:var(--lo)">●</b> 第一個音（低的）、<b style="color:var(--hi)">●</b> 第二個音（高的）、虛線圈是同一個音在別條弦的位置。</p>
+  <div class="scroll"><svg id="board" style="width:100%;min-width:620px;display:block" role="img" aria-label="指板"></svg></div>
+</section>
+
+<section class="panel">
+  <h2>各音程正確率</h2>
+  <div class="scroll"><table><thead><tr><th>音程</th><th>正確率</th><th>最常聽成</th></tr></thead><tbody id="stats"></tbody></table></div>
+  <div class="row" style="margin-top:10px"><button id="clearStats">清除紀錄</button><span class="sub" style="margin:0">紀錄存在這台裝置的瀏覽器裡</span></div>
+</section>
+
+<section class="panel">
+  <h2>參考歌與指板距離</h2>
+  <p class="sub" style="margin:0 0 8px">聽到題目時，在腦中把參考歌的開頭唱一次，看哪首對得上。換成你自己最熟的歌最有效，右欄可以改，會存在這台裝置。</p>
+  <div class="scroll"><table><thead><tr><th>音程</th><th>半音</th><th>同一條弦</th><th>預設參考歌</th><th style="min-width:14em">我的參考歌</th></tr></thead><tbody id="refs"></tbody></table></div>
+</section>
+
+<section class="panel">
+  <details><summary>怎麼練比較快進步？</summary><ul>
+    <li><b>先少後多</b>：從「入門」兩個音程開始，一輪 10 題全對再往下一階段。一次練太多種，反而每種都記不住。</li>
+    <li><b>先分大類</b>：先聽是「空空的」（四度、五度、八度）還是「有顏色的」（三度、六度），再分大小：亮的是大、暗的是小。</li>
+    <li><b>跟著唱</b>：聽完把兩個音唱出來。分不出來時按「🪜 用音階走一次」，跟著 Do-Re-Mi 往上數到第二個音。</li>
+    <li><b>答錯時最重要</b>：用「▶ 正確」和「▶ 你選的」來回比較兩三次，聽出差在哪。</li>
+    <li><b>拿吉他對照</b>：答完看指板，自己在吉他上彈一次同樣的距離，邊彈邊唱。</li>
+    <li><b>大三度 / 小三度分不出來</b>：方向先只開「同時」，兩個音一起響時亮暗最明顯，熟了再換回上行。</li>
+    <li>每天 10 分鐘，比一次練一小時有效。</li>
+  </ul></details>
+</section>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+// 音名拼法：第二個音照音程的「字母距離」拼 (大三度 A♭→C，不是 G#→C)；黑鍵主音挑升記號或降記號裡比較簡單的那種
+const LET='CDEFGAB',LPC=[0,2,4,5,7,9,11],LSTEP={m2:1,M2:1,m3:2,M3:2,P4:3,TT:3,P5:4,m6:5,M6:5,m7:6,M7:6,P8:7};
+const acc=a=>a===0?'':a>0?'♯'.repeat(a):'♭'.repeat(-a);
+function spellAt(li,pc){let a=((pc-LPC[li])%12+18)%12-6;return {li,a,t:LET[li]+acc(a)};}
+function spellPair(lo,k){const pc=lo%12,opts=[];
+  for(let li=0;li<7;li++){const r=spellAt(li,pc);if(Math.abs(r.a)>1)continue;
+    const t=spellAt((li+LSTEP[k])%7,(lo+BY[k].n)%12);opts.push([Math.abs(r.a)*1.5+Math.abs(t.a)+(r.a<0?0.001:0),r.t,t.t]);}
+  opts.sort((a,b)=>a[0]-b[0]);return [opts[0][1],opts[0][2]];}
+// 音程：代號、半音、中文、指板說明、上行 / 下行參考歌、用音階走的路徑 (相對主音的半音)
+const IV=[
+ {k:'m2',n:1,zh:'小二度',up:'〈大白鯊〉主題',down:'〈給愛麗絲〉開頭 Mi→♯Re',walk:[0,1]},
+ {k:'M2',n:2,zh:'大二度',up:'〈生日快樂〉第 2→3 個音 Sol→La',down:'〈瑪莉有隻小綿羊〉Mi→Re',walk:[0,2]},
+ {k:'m3',n:3,zh:'小三度',up:'〈Smoke on the Water〉riff 前兩音',down:'〈小蜜蜂〉開頭 Sol→Mi',walk:[0,2,3]},
+ {k:'M3',n:4,zh:'大三度',up:'〈When the Saints Go Marching In〉Do→Mi',down:'〈Swing Low, Sweet Chariot〉開頭',walk:[0,2,4]},
+ {k:'P4',n:5,zh:'完全四度',up:'〈奇異恩典〉開頭 Sol→Do',down:'莫札特〈小夜曲〉開頭 Sol→Re',walk:[0,2,4,5]},
+ {k:'TT',n:6,zh:'三全音',up:'〈辛普森家庭〉主題開頭',down:'上行唱法倒過來',walk:[0,2,4,6]},
+ {k:'P5',n:7,zh:'完全五度',up:'〈小星星〉第 2→3 個音 Do→Sol',down:'〈摩登原始人〉主題開頭',walk:[0,2,4,5,7]},
+ {k:'m6',n:8,zh:'小六度',up:'〈The Entertainer〉開頭 Mi→Do',down:'上行唱法倒過來',walk:[0,2,3,5,7,8]},
+ {k:'M6',n:9,zh:'大六度',up:'〈My Bonnie〉開頭',down:'〈Nobody Knows the Trouble I\'ve Seen〉開頭',walk:[0,2,4,5,7,9]},
+ {k:'m7',n:10,zh:'小七度',up:'〈Star Trek〉初代主題開頭',down:'上行唱法倒過來',walk:[0,2,4,5,7,9,10]},
+ {k:'M7',n:11,zh:'大七度',up:'〈Take On Me〉副歌開頭',down:'先唱八度再往下退半音',walk:[0,2,4,5,7,9,11]},
+ {k:'P8',n:12,zh:'八度',up:'〈Somewhere Over the Rainbow〉開頭',down:'同一個音，低了一層',walk:[0,2,4,5,7,9,11,12]},
+];
+const BY=Object.fromEntries(IV.map(x=>[x.k,x]));
+const PRESETS=[
+ {name:'① 入門：八度 vs 大三度',iv:['P8','M3'],note:'差最多的兩個，先抓「同一個音高一層」vs「明亮」'},
+ {name:'② 加完全五度',iv:['P8','M3','P5'],note:'八度、五度都「空空的」，五度沒有同一個音的感覺'},
+ {name:'③ 加小三度',iv:['P8','M3','P5','m3'],note:'大三度亮、小三度暗'},
+ {name:'④ 加完全四度',iv:['P8','M3','P5','m3','P4'],note:'四度和五度最容易混，用參考歌分'},
+ {name:'⑤ 加大二度',iv:['P8','M3','P5','m3','P4','M2'],note:'二度就是音階的下一個音'},
+ {name:'⑥ 加小二度',iv:['P8','M3','P5','m3','P4','M2','m2'],note:'小二度很「擠」、很緊張'},
+ {name:'⑦ 加大六度',iv:['P8','M3','P5','m3','P4','M2','m2','M6'],note:''},
+ {name:'⑧ 加小六度',iv:['P8','M3','P5','m3','P4','M2','m2','M6','m6'],note:''},
+ {name:'⑨ 加小七度',iv:['P8','M3','P5','m3','P4','M2','m2','M6','m6','m7'],note:'小七度：八度往下退一個全音'},
+ {name:'⑩ 全部 12 種',iv:IV.map(x=>x.k),note:'最後加大七度、三全音'},
+ {name:'自訂',iv:null,note:'自己點下面的音程'},
+];
+const STRINGS=[64,59,55,50,45,40]; // 1 弦 → 6 弦
+const MAXF=15;
+
+/* ---------- 設定 ---------- */
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+const cfg=Object.assign({preset:0,iv:['P8','M3'],dir:['up'],speed:'0.75',roundN:'10',hints:false,autoNext:true},LS.get('ivCfg',{}));
+let stats=LS.get('ivStats',{});     // {k:{r:答對,t:總數,c:{答成的k:次數}}}
+let mine=LS.get('ivMine',{});       // {k:'我的參考歌'}
+const save=()=>LS.set('ivCfg',cfg);
+
+const pre=$('preset');
+PRESETS.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;pre.appendChild(o);});
+const ivSel=$('ivSel');
+IV.forEach(x=>{const b=document.createElement('button');b.className='tg';b.textContent=x.k;b.title=x.zh;b.dataset.k=x.k;
+  b.onclick=()=>{const s=new Set(cfg.iv);s.has(x.k)?s.delete(x.k):s.add(x.k);if(s.size<2)return flash('至少要選 2 種音程');
+    cfg.iv=IV.map(y=>y.k).filter(k=>s.has(k));cfg.preset=PRESETS.findIndex(p=>p.iv&&p.iv.length===cfg.iv.length&&p.iv.every(k=>s.has(k)));
+    if(cfg.preset<0)cfg.preset=PRESETS.length-1;save();syncUI();resetRound();};
+  ivSel.appendChild(b);});
+pre.onchange=()=>{cfg.preset=+pre.value;const p=PRESETS[cfg.preset];if(p.iv)cfg.iv=p.iv.slice();save();syncUI();resetRound();};
+document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{const s=new Set(cfg.dir);const d=b.dataset.dir;
+  if(s.has(d)){if(s.size===1)return;s.delete(d);}else s.add(d);cfg.dir=['up','down','harm'].filter(x=>s.has(x));save();syncUI();});
+$('speed').onchange=e=>{cfg.speed=e.target.value;save();};
+$('roundN').onchange=e=>{cfg.roundN=e.target.value;save();resetRound();};
+$('hints').onchange=e=>{cfg.hints=e.target.checked;save();buildAnswers();};
+$('autoNext').onchange=e=>{cfg.autoNext=e.target.checked;save();};
+function syncUI(){
+  pre.value=cfg.preset;$('presetNote').textContent=PRESETS[cfg.preset].note||'';
+  ivSel.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',cfg.iv.includes(b.dataset.k)));
+  document.querySelectorAll('[data-dir]').forEach(b=>b.setAttribute('aria-pressed',cfg.dir.includes(b.dataset.dir)));
+  $('speed').value=cfg.speed;$('roundN').value=cfg.roundN;$('hints').checked=cfg.hints;$('autoNext').checked=cfg.autoNext;
+  buildAnswers();
+}
+let flashT=0;function flash(t){$('fb').textContent=t;clearTimeout(flashT);}
+
+/* ---------- 聲音 (合成乾淨的電吉他) ---------- */
+let ctx=null,bus=null,live=[];
+function initAudio(){
+  if(ctx){if(ctx.state==='suspended')ctx.resume();return;}
+  try{if(navigator.audioSession&&navigator.audioSession.type==='auto')navigator.audioSession.type='playback';}catch(e){}
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  bus=ctx.createGain();bus.gain.value=0.9;
+  const sh=ctx.createWaveShaper(),N=2048,c=new Float32Array(N);
+  for(let i=0;i<N;i++){const x=i/N*2-1;c[i]=Math.tanh(1.4*x)/Math.tanh(1.4);}sh.curve=c;
+  const cab=ctx.createBiquadFilter();cab.type='lowpass';cab.frequency.value=4500;cab.Q.value=0.7;
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=70;
+  const out=ctx.createGain();out.gain.value=0.5;const comp=ctx.createDynamicsCompressor();
+  const dl=ctx.createDelay();dl.delayTime.value=0.23;const fbk=ctx.createGain();fbk.gain.value=0.18;const wet=ctx.createGain();wet.gain.value=0.12;
+  bus.connect(sh);sh.connect(hp);hp.connect(cab);cab.connect(out);out.connect(comp);comp.connect(ctx.destination);
+  out.connect(dl);dl.connect(fbk);fbk.connect(dl);dl.connect(wet);wet.connect(comp);
+}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function pluck(m,t,dur,vel=0.3){
+  const o1=ctx.createOscillator(),o2=ctx.createOscillator();o1.type='sawtooth';o2.type='square';o2.detune.value=5;
+  const g2=ctx.createGain();g2.gain.value=0.25;const fl=ctx.createBiquadFilter();fl.type='lowpass';fl.Q.value=1.5;
+  const amp=ctx.createGain();amp.gain.value=0;
+  o1.connect(fl);o2.connect(g2);g2.connect(fl);fl.connect(amp);amp.connect(bus);
+  [o1,o2].forEach(o=>o.frequency.setValueAtTime(hz(m),t));
+  amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(vel,t+0.004);amp.gain.setTargetAtTime(vel*0.4,t+0.006,0.25);
+  amp.gain.setTargetAtTime(0,t+dur,0.06);
+  fl.frequency.setValueAtTime(3400,t);fl.frequency.setTargetAtTime(1100,t+0.004,0.16);
+  [o1,o2].forEach(o=>{o.start(t);o.stop(t+dur+0.4);});
+  live.push({amp,os:[o1,o2]});
+}
+function hush(){if(!ctx)return;const now=ctx.currentTime;live.forEach(v=>{try{v.amp.gain.cancelScheduledValues(now);v.amp.gain.setTargetAtTime(0,now,0.01);v.os.forEach(o=>o.stop(now+0.08));}catch(e){}});live=[];}
+// 播一組 [低音, 高音]，dir 決定先後
+function playPair(lo,hi,dir){
+  initAudio();hush();const t=ctx.currentTime+0.06,g=+cfg.speed;
+  if(dir==='harm'){pluck(lo,t,1.9,0.24);pluck(hi,t+0.012,1.9,0.24);return;}
+  const [a,b]=dir==='down'?[hi,lo]:[lo,hi];
+  pluck(a,t,g*0.95+0.25);pluck(b,t+g,g*0.95+0.5);
+}
+function playWalk(lo,iv,dir){
+  initAudio();hush();const t=ctx.currentTime+0.06,g=Math.min(0.5,+cfg.speed*0.6);
+  let steps=iv.walk.map(s=>lo+s);if(dir==='down')steps=steps.reverse();
+  steps.forEach((m,i)=>pluck(m,t+i*g,i===steps.length-1?1.2:g*0.95,i===0||i===steps.length-1?0.32:0.2));
+}
+
+/* ---------- 出題 ---------- */
+let Q=null,round={n:0,right:0,streak:0,miss:{}},busy=false;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+function positions(m){const r=[];STRINGS.forEach((o,si)=>{const f=m-o;if(f>=0&&f<=MAXF)r.push([si,f]);});return r;}
+function newQ(){
+  const k=rnd(cfg.iv),iv=BY[k],dir=rnd(cfg.dir);
+  // 低音：選一個指板位置 (2~6 弦、0~9 格)，高音要在 1 弦 15 格以內
+  let lo,lp;
+  for(let tries=0;tries<50;tries++){
+    const si=1+Math.floor(Math.random()*5),f=Math.floor(Math.random()*10);
+    lo=STRINGS[si]+f;lp=[si,f];
+    if(lo+iv.n<=STRINGS[0]+MAXF&&lo>=43&&!(si===1&&iv.n>7))break; // 2 弦當低音時，大音程只剩 1 弦可按、要跨很多格
+  }
+  const hi=lo+iv.n;
+  // 高音的位置：同一條弦 (格數夠的話) 優先，另外找手不用移太遠的其他弦
+  const cand=positions(hi).filter(([s,f])=>s<=lp[0]);
+  const same=cand.find(([s])=>s===lp[0]);
+  // 常用指型：跨的弦少、往琴身方向 (格數變大) 比往回好
+  const cost=([s,f])=>{const df=f-lp[1];return Math.abs(df)+(lp[0]-s)*0.6+(df<0?1:0);};
+  const near=cand.filter(([s])=>s<lp[0]).sort((a,b)=>cost(a)-cost(b))[0];
+  const main=(same&&same[1]-lp[1]<=7)?same:(near||same);
+  Q={k,iv,dir,lo,hi,lp,main,alts:cand.filter(p=>p!==main),done:false,wrong:[]};
+}
+function dirName(d){return d==='up'?'上行（先低後高）':d==='down'?'下行（先高後低）':'同時響';}
+function ask(){
+  if(cfg.iv.length<2)return flash('至少要選 2 種音程');
+  const N=+cfg.roundN;
+  if(N&&round.n>=N)return endRound();
+  newQ();round.n++;
+  $('qn').textContent=round.n;$('qt').textContent=N?' / '+N:'';$('dirTxt').textContent=dirName(Q.dir);
+  $('fb').textContent='聽完選答案（鍵盤：數字鍵作答、空白鍵再聽一次）';$('cmp').hidden=true;$('lvl').hidden=true;
+  $('replay').disabled=false;$('walk').disabled=true;$('next').disabled=true;$('start').textContent='↺ 重新開始';
+  buildAnswers();drawBoard(null);
+  playPair(Q.lo,Q.hi,Q.dir);
+}
+function buildAnswers(){
+  const box=$('answers');box.innerHTML='';
+  [...cfg.iv].sort((a,b)=>BY[a].n-BY[b].n).forEach((k,i)=>{const x=BY[k],b=document.createElement('button');b.dataset.k=k;
+    b.innerHTML=`<b>${x.k}</b><small>${x.zh}${i<9?' · '+(i+1):''}</small>`;
+    if(cfg.hints){const h=document.createElement('span');h.className='hint';h.textContent=refText(x,Q?Q.dir:cfg.dir[0]);b.appendChild(h);}
+    b.disabled=!Q||Q.done;b.onclick=()=>answer(k,b);box.appendChild(b);});
+}
+function refText(x,dir){return mine[x.k]||(dir==='down'?x.down:x.up);}
+function answer(k,btn){
+  if(!Q||Q.done)return;
+  const ok=k===Q.k,st=stats[Q.k]||(stats[Q.k]={r:0,t:0,c:{}});
+  if(!Q.wrong.length){st.t++;if(ok)st.r++;else st.c[k]=(st.c[k]||0)+1;LS.set('ivStats',stats);renderStats();}
+  if(ok){
+    Q.done=true;if(!Q.wrong.length){round.right++;round.streak++;}else round.streak=0;
+    btn.classList.add('ok');$('answers').querySelectorAll('button').forEach(b=>b.disabled=true);
+    const [n1,n2]=spellPair(Q.lo,Q.k);$('fb').innerHTML=`<span class="good">答對！</span> ${Q.iv.k} ${Q.iv.zh}，${Q.iv.n} 個半音（${n1} → ${n2}）`;
+    reveal();
+    if(cfg.autoNext&&!Q.wrong.length){$('next').disabled=true;setTimeout(()=>{if(Q&&Q.done)ask();},1600);}
+  }else{
+    Q.wrong.push(k);round.streak=0;round.miss[Q.k]=(round.miss[Q.k]||0)+1;
+    btn.classList.add('ng');btn.disabled=true;
+    $('fb').innerHTML=`<span class="bad">不是 ${BY[k].k}</span>，比較看看差在哪，再選一次`;
+    const cmp=$('cmp');cmp.innerHTML='';cmp.hidden=false;
+    const mk=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.onclick=fn;cmp.appendChild(b);};
+    mk('▶ 題目',()=>playPair(Q.lo,Q.hi,Q.dir));
+    mk(`▶ 你選的 ${BY[k].k}`,()=>playPair(Q.lo,Q.lo+BY[k].n,Q.dir));
+    mk('🏳 看答案',()=>{const b=[...$('answers').children].find(b=>b.dataset.k===Q.k);answer(Q.k,b);});
+  }
+  $('right').textContent=round.right;$('streak').textContent=round.streak;
+}
+function reveal(){
+  $('walk').disabled=false;$('next').disabled=false;
+  const cmp=$('cmp');cmp.innerHTML='';cmp.hidden=false;
+  const mk=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.onclick=fn;cmp.appendChild(b);};
+  mk('▶ 再聽題目',()=>playPair(Q.lo,Q.hi,Q.dir));
+  Q.wrong.forEach(k=>mk(`▶ 你選的 ${BY[k].k}`,()=>playPair(Q.lo,Q.lo+BY[k].n,Q.dir)));
+  if(Q.dir!=='harm')mk('▶ 兩個音同時',()=>playPair(Q.lo,Q.hi,'harm'));
+  const h=document.createElement('span');h.className='sub';h.style.margin='0';h.textContent='參考歌：'+refText(Q.iv,Q.dir);cmp.appendChild(h);
+  drawBoard(Q);
+}
+function endRound(){
+  const N=+cfg.roundN,all=round.right===N;Q=null;buildAnswers();
+  $('replay').disabled=true;$('walk').disabled=true;$('next').disabled=true;$('cmp').hidden=true;$('start').textContent='▶ 再一輪';
+  $('fb').innerHTML=`這輪 <b>${round.right} / ${N}</b> 一次就答對。`;
+  const lv=$('lvl');lv.hidden=false;lv.innerHTML='';
+  const miss=Object.entries(round.miss).sort((a,b)=>b[1]-a[1]);
+  if(all&&cfg.preset<PRESETS.length-2){
+    lv.innerHTML=`🎉 全對！可以進到下一階段：<b>${PRESETS[cfg.preset+1].name}</b> `;
+    const b=document.createElement('button');b.className='primary';b.textContent='進下一階段';
+    b.onclick=()=>{cfg.preset++;cfg.iv=PRESETS[cfg.preset].iv.slice();save();syncUI();resetRound();ask();};lv.appendChild(b);
+  }else if(all){lv.textContent='🎉 全對！可以把方向加上「下行」或「同時」，或把速度調快。';}
+  else{lv.textContent='再一輪，這階段 10 題全對再往下。'+(miss.length?'這輪最常錯：'+miss.map(([k,n])=>`${k}（${n} 次）`).join('、')+'，答錯時多用「▶ 你選的」比較。':'');}
+  round={n:0,right:0,streak:0,miss:{}};
+}
+function resetRound(){round={n:0,right:0,streak:0,miss:{}};Q=null;hush();
+  ['qn','right','streak'].forEach(i=>$(i).textContent='0');$('qt').textContent='';$('dirTxt').textContent='';
+  $('replay').disabled=true;$('walk').disabled=true;$('next').disabled=true;$('cmp').hidden=true;$('lvl').hidden=true;
+  $('start').textContent='▶ 開始';$('fb').textContent='按「開始」出題。';buildAnswers();drawBoard(null);}
+$('start').onclick=()=>{resetRound();ask();};
+$('replay').onclick=()=>{if(Q)playPair(Q.lo,Q.hi,Q.dir);};
+$('walk').onclick=()=>{if(Q)playWalk(Q.lo,Q.iv,Q.dir==='down'?'down':'up');};
+$('next').onclick=()=>ask();
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key===' '||e.key==='Enter'){if(Q){e.preventDefault();if(Q.done&&e.key==='Enter')ask();else playPair(Q.lo,Q.hi,Q.dir);}return;}
+  const d=+e.key;if(d>=1&&d<=9&&Q&&!Q.done){const b=$('answers').children[d-1];if(b&&!b.disabled)answer(b.dataset.k,b);}
+});
+
+/* ---------- 指板 ---------- */
+const NS='http://www.w3.org/2000/svg';
+function el(tag,at,txt){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+function drawBoard(q){
+  const sv=$('board');sv.innerHTML='';
+  const L=40,W=56,T=22,H=26,w=L+W*MAXF+30,h=T+H*5+44;sv.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const fx=f=>f===0?L-14:L+W*(f-0.5),sy=s=>T+H*s;
+  sv.appendChild(el('rect',{x:L,y:T-8,width:W*MAXF,height:H*5+16,fill:css('--wood'),rx:4}));
+  [3,5,7,9,15].forEach(f=>sv.appendChild(el('circle',{cx:L+W*(f-0.5),cy:T+H*2.5,r:5,fill:css('--fret')})));
+  [[12,1.5],[12,3.5]].forEach(([f,s])=>sv.appendChild(el('circle',{cx:L+W*(f-0.5),cy:T+H*s,r:5,fill:css('--fret')})));
+  for(let f=0;f<=MAXF;f++){sv.appendChild(el('line',{x1:L+W*f,x2:L+W*f,y1:T-8,y2:T+H*5+8,stroke:f?css('--fret'):css('--fg'),'stroke-width':f?2:5}));
+    if(f)sv.appendChild(el('text',{x:L+W*(f-0.5),y:h-8,'text-anchor':'middle','font-size':12,fill:css('--muted')},f));}
+  for(let s=0;s<6;s++){sv.appendChild(el('line',{x1:L-20,x2:L+W*MAXF,y1:sy(s),y2:sy(s),stroke:css('--str'),'stroke-width':1+s*0.35}));
+    sv.appendChild(el('text',{x:8,y:sy(s)+4,'font-size':11,fill:css('--muted')},(s+1)+'弦'));}
+  if(!q){$('fbTxt').innerHTML='答完之後，這裡會畫出兩個音：<b style="color:var(--lo)">●</b> 低的音、<b style="color:var(--hi)">●</b> 高的音、虛線圈是高音在別條弦的位置。';return;}
+  const dot=([s,f],col,lab,dash)=>{const g=el('g',{});
+    g.appendChild(el('circle',{cx:fx(f),cy:sy(s),r:11,fill:dash?css('--panel'):col,stroke:col,'stroke-width':2,'stroke-dasharray':dash?'3 2':''}));
+    g.appendChild(el('text',{x:fx(f),y:sy(s)+4,'text-anchor':'middle','font-size':10,'font-weight':700,fill:dash?col:'#fff'},lab));sv.appendChild(g);};
+  const [n1,n2]=spellPair(q.lo,q.k);
+  q.alts.forEach(p=>dot(p,css('--hi'),n2,true));
+  sv.appendChild(el('line',{x1:fx(q.lp[1]),y1:sy(q.lp[0]),x2:fx(q.main[1]),y2:sy(q.main[0]),stroke:css('--muted'),'stroke-width':2,'stroke-dasharray':'4 3'}));
+  dot(q.lp,css('--lo'),n1);dot(q.main,css('--hi'),n2);
+  const pos=([s,f])=>`${s+1} 弦 ${f} 格`,ds=q.lp[0]-q.main[0],df=q.main[1]-q.lp[1];
+  const how=ds===0?`同一條弦往上 ${df} 格`:`往細的方向跨 ${ds} 條弦、${df===0?'同一格':df>0?'往上 '+df+' 格':'往下 '+(-df)+' 格'}`;
+  $('fbTxt').innerHTML='';
+  const p=document.createElement('span');
+  p.textContent=`${q.iv.k} ${q.iv.zh}（${q.iv.n} 個半音）：${n1}（${pos(q.lp)}）→ ${n2}（${pos(q.main)}），${how}。拿吉他彈一次，邊彈邊唱。`;
+  $('fbTxt').appendChild(p);
+}
+
+/* ---------- 正確率 / 參考歌表 ---------- */
+function renderStats(){
+  const tb=$('stats');tb.innerHTML='';
+  IV.filter(x=>stats[x.k]&&stats[x.k].t).forEach(x=>{const s=stats[x.k],p=Math.round(s.r/s.t*100);
+    const c=Object.entries(s.c).sort((a,b)=>b[1]-a[1])[0];
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="mono">${x.k} <small>${x.zh}</small></td><td class="mono"><span class="bar"><i style="width:${p}%"></i></span>${p}%（${s.r}/${s.t}）</td><td>${c?`${c[0]} ${BY[c[0]].zh}（${c[1]} 次）`:'—'}</td>`;
+    tb.appendChild(tr);});
+  if(!tb.children.length)tb.innerHTML='<tr><td colspan="3" style="color:var(--muted)">還沒有紀錄</td></tr>';
+}
+$('clearStats').onclick=()=>{if(!confirm('清除所有音程的正確率紀錄？'))return;stats={};LS.set('ivStats',stats);renderStats();};
+function renderRefs(){
+  const tb=$('refs');tb.innerHTML='';
+  IV.forEach(x=>{const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="mono">${x.k} <small>${x.zh}</small></td><td class="mono">${x.n}</td><td class="mono">${x.n} 格</td><td>↑ ${x.up}<br><span style="color:var(--muted)">↓ ${x.down}</span></td><td></td>`;
+    const inp=document.createElement('input');inp.className='my';inp.placeholder='例：某首動畫歌的開頭';inp.value=mine[x.k]||'';
+    inp.setAttribute('aria-label',x.zh+' 我的參考歌');
+    inp.onchange=()=>{const v=inp.value.trim();if(v)mine[x.k]=v;else delete mine[x.k];LS.set('ivMine',mine);buildAnswers();};
+    tr.lastChild.appendChild(inp);
+    const pb=document.createElement('button');pb.textContent='▶';pb.title='用 A 當低音聽一次';pb.style.cssText='padding:2px 8px;margin-left:6px';
+    pb.onclick=()=>playPair(57,57+x.n,'up');tr.children[1].appendChild(pb);
+    tb.appendChild(tr);});
+}
+syncUI();renderStats();renderRefs();drawBoard(null);
+window.__iv={spellPair,get Q(){return Q;},answer:k=>{const b=[...$('answers').children].find(b=>b.dataset.k===k);if(b)answer(k,b);},cfg};
+})();
+</script>
+
+<script>
+document.querySelectorAll('nav a[data-keep]').forEach(a=>a.addEventListener('click',()=>{a.href=a.getAttribute('href').split('#')[0]+location.hash;}));
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body></html>

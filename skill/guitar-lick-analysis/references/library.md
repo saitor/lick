@@ -45,7 +45,7 @@ python -X utf8 make_pwa.py "$S/acg_lib/bundle.html" -o "<git 工作目錄>" --na
 ```
 - **每次重建都要同時帶 `--extra` 和 `--course`**，不然課件 / 基礎課分類會消失。
 - **`--piano` 和 `--vocal` 一定要帶**，不然切換列少了那一頁、sw.js 不快取它。人聲沒改時，`<人聲頁內容>` = 把 repo 現有 vocal.html 去掉開頭到 `</nav>\n` (make_pwa 的 HEAD + 切換列) 和結尾的 `M.TAIL` 剩下的部分。
-- **沒有原始資料、只改了頁面 / 切換列時**：同樣把 repo 的 index.html 去掉 HEAD + 切換列 + TAIL 當 bundle，`piano2lib.py` 直接讀 repo 的 index.html，再跑 make_pwa 到 scratchpad，只複製 index.html / piano.html / vocal.html / sw.js 回 repo (圖示、manifest 不用動)，用 `git diff --stat` 確認 index / vocal 只改了切換列那幾行。2026-12-04 加電鋼琴頁就是這樣做的。
+- **沒有原始資料、只改了頁面 / 切換列時**：同樣把 repo 的 index.html 去掉 HEAD + 切換列 + TAIL 當 bundle，`piano2lib.py` 直接讀 repo 的 index.html，再跑 make_pwa 到 scratchpad，只複製 index.html / piano.html / vocal.html / interval.html / sw.js 回 repo (圖示、manifest 不用動)，用 `git diff --stat` 確認 index / vocal 只改了切換列那幾行。2026-12-04 加電鋼琴頁、2026-12-16 加音程練習頁 (interval.html，make_pwa 自動輸出) 都是這樣做的。
 - 歌曲 Lick 會帶 `orig` (在整首 GP 的位置)，歌曲帶 `dir` / `on` / `pcs` (跟原曲一起播用，見 [player.md](player.md))；bundle 約 8.8 MB。
 - 預期輸出 `114 songs, 862 licks, 0 errors` (數字變了要同步改 GitHub README)。之後照 [machines.md](machines.md) 的發佈與推送 (先問使用者)。
 - 有打包檔 (`<Lick資料夾>/guitar-lick-pack_<日期>.zip`) 的話一起重包：skill 資料夾 (去掉 `__pycache__`)、iPhone 資料夾 (去掉 `.git`)、離線 HTML、README.txt、install.ps1。PowerShell `Compress-Archive` 常因檔案被鎖而失敗，改用 Python `zipfile`。
