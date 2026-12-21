@@ -58,7 +58,7 @@ python -X utf8 gp2lick.py library "<GP根目錄>" -o "<scratchpad>/acg_lib" --ex
 ```
 - **每次重建都要同時帶 `--extra`、`--extra-group 樂理 …` 和 `--course`**，不然課件 / 基礎課分類會消失。重建 PWA 也要帶 `--piano` 和 `--vocal`。完整步驟、預期數字、課程切段規則見 [references/library.md](references/library.md)。
 - 輸出：`index.html` + `data/*.json` (本機用 `python -m http.server` 測)，以及 **`bundle.html` (所有資料內嵌的單一檔案)**。
-- **發佈用 `bundle.html`**：Artifact 的 `files` 附檔發佈 `data/*.json` 會被 Read 權限規則擋住，所以改用單一檔案 (862 個 lick 約 8 MB，上限 16 MB)。發佈前把 `<title>Lick 練習庫</title>` 改成具體名稱。
+- **發佈用 `bundle.html`**：Artifact 的 `files` 附檔發佈 `data/*.json` 會被 Read 權限規則擋住，所以改用單一檔案 (863 個 lick 約 8 MB，上限 16 MB)。發佈前把 `<title>Lick 練習庫</title>` 改成具體名稱。
 - 另外複製一份 bundle.html 到 `<離線版>`，離線雙擊就能用。
 - 網址 `#s001-8` 直接開到第 1 首歌的第 8 個 lick (前綴 `k` 課件、`b` 課程、`s` 歌曲)。歌名、課名、說明一律轉繁體。
 
@@ -153,4 +153,4 @@ GP 檔沒有存指法，程式用動態規劃選每個時間點的把位 (食指
 
 - Lick_side.jpg (課件第 1 句) → https://claude.ai/artifact/3Sn5eVbV6VdsoPJHSFCunF；課件第 2 句 (推弦樂句) 在 https://saitor.github.io/lick/#k001-2
 - ACG 按歌名分类 (79 首 / 696 lick，舊版，沒有基礎課) → https://claude.ai/artifact/GGKyPyJf8kquD5cbHaEzNn
-- 目前完整版 (課件 14 + 樂理 12 + 基礎課 33 課 / 140 + ACG 79 首 / 696 = 862 lick)：`<離線版>`、iPhone https://saitor.github.io/lick/
+- 目前完整版 (課件 15 + 樂理 12 + 基礎課 33 課 / 140 + ACG 79 首 / 696 = 863 lick)：`<離線版>`、iPhone https://saitor.github.io/lick/
