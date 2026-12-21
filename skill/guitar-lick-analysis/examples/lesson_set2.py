@@ -10,6 +10,7 @@
   h=1 下一個同弦音用搥 / 勾 (連奏)    sl=1 滑到下一個同弦音 (連奏)
   into='below'/'above' 從下 / 上滑進    out='down'/'up' 往外滑出
   gr=(格, 'hammer'|'slide'|'none') 倚音    tap=1 點弦    harm=1 自然泛音    dead=1 死音    vib=1 抖音
+  幽靈音 / 斷奏：n(...) 回傳的 dict 再加 ghost=1 / stac=1 (例 dict(n(...), ghost=1))
 """
 import json, os, sys
 
@@ -60,7 +61,7 @@ def song(title, bpm, bars, notes, chords):
                 g = {'f': x['gr'][0], 'dur': 0.125, 'trans': x['gr'][1]}
             nt.append({'s': x['s'], 'f': x['f'], 'type': 'dead' if x['dead'] else 'normal', 'hammer': bool(x['h']),
                        'slides': sl, 'bend': bp, 'vib': bool(x['vib']), 'pm': False,
-                       'harm': 'natural' if x['harm'] else None, 'ghost': False, 'accent': False, 'staccato': False,
+                       'harm': 'natural' if x['harm'] else None, 'ghost': bool(x.get('ghost')), 'accent': False, 'staccato': bool(x.get('stac')),
                        'letRing': False, 'trem': None, 'grace': g, 'tap': bool(x['tap'])})
         mi = min(int(t // 4), bars - 1)
         meas[mi]['beats'].append(dict(val(d), t=t, dur=d, chord=None, rest=False, notes=nt))
