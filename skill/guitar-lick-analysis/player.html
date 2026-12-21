@@ -472,6 +472,11 @@ function drawStaff(svg,LS){
   if(ev[0].t>0.2)restSpan(0,ev[0].t);
   ev.forEach(e=>{if(e.restTo-e.restFrom>0.2)restSpan(e.restFrom,e.restTo);});
   MEAS.forEach((m,i)=>{if(!ev.some(e=>e.mi===i)&&!restM.has(i))rest(m.start+m.len/2-0.3,m.len);});
+  // 往外滑出：音符 (跨小節時是最後一段) 右邊畫斜線
+  V.forEach(v=>v.n.forEach((n,i)=>{if(!n.out)return;const pv=v.n.slice(0,i).reverse().find(q=>!q.tr&&!q.out);if(!pv)return;
+    let p=null,bt=-1;ev.forEach(e=>e.ns.forEach(o=>{let q=o;while(q.prevO)q=q.prevO;if(q.n===pv&&e.t>bt){bt=e.t;p=pos.get(o.n);}}));
+    if(!p)return;const dn=n.f<=pv.f;
+    el('line',{x1:p.x+LS*1.1,y1:p.y+(dn?-LS*0.2:LS*0.2),x2:p.x+LS*3,y2:p.y+(dn?LS*1.4:-LS*1.4),stroke:ink,'stroke-width':1.2},g);}));
   // 延音線：拆開的長音 (cont) 連回前一個音符
   ev.forEach(e=>{if(!e.cont)return;e.ns.forEach(o=>{const a=pos.get(o.prevO.n),b=pos.get(o.n);if(!a||!b)return;
     const dn=a.y<Y(34)?-1:1,ya=a.y+dn*LS*0.7,yb=b.y+dn*LS*0.7;
@@ -531,7 +536,13 @@ function drawTab(){
   V.forEach(v=>{
     let pmShown=false;
     v.n.forEach((n,i)=>{
-      if(n.tr||n.out)return;
+      if(n.tr)return;
+      if(n.out){   // 往外滑出：接在前一個音 (或它跨小節的 (格數)) 後面畫斜線
+        const pv=v.n.slice(0,i).reverse().find(q=>!q.tr&&!q.out);if(!pv)return;
+        let ax=tx(pv.t)+String(pv.f).length*8.5;
+        MEAS.forEach(m=>{if(m.start>pv.t+0.05&&m.start<n.t+0.2)ax=tx(m.start)+(String(pv.f).length+2)*8.5;});
+        const dn=n.f<=pv.f,x0=ax+4,y=ty(v.s);
+        el('line',{x1:x0,y1:y+(dn?-6:6),x2:x0+13,y2:y+(dn?6:-6),stroke:'var(--fg)','stroke-width':1.6},tab);return;}
       const small=n.k==='grace';const x=tx(n.t)+(small?-4:0);
       const label=tabLabel(v,n,i);
       el('rect',{x:x-3,y:ty(v.s)-9,width:label.length*(small?7:8.5)+6,height:18,fill:'var(--panel)'},tab);
