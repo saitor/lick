@@ -92,6 +92,9 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .pcts button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .tm{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)} /* 不讓紀錄表格把整欄撐寬 (手機會整頁縮小) */
 .tm>*{min-width:0}
+.selbar{margin-bottom:10px;gap:8px 10px}
+.selbar #selInfo{flex-basis:100%}
+#tab.selon{touch-action:none}
 .tm .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .tm select{max-width:260px}
 .meter{width:140px;height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:inline-block;vertical-align:middle}
@@ -198,8 +201,23 @@ details.help b{color:var(--fg)}
 
   <section class="panel">
     <h2>TAB 時間軸</h2>
+    <div class="controls selbar" id="selBar">
+      <span class="mono2" id="selInfo"></span>
+      <label id="selModeWrap"><input type="checkbox" id="selMode"> 用手指圈選</label>
+      <button id="selPlay">▶ 播放選取</button>
+      <button id="stepPrev">⏮ 上一拍</button><button id="stepCur">▶ 這一拍</button><button id="stepNext">下一拍 ⏭</button>
+      <button id="selClear">✕ 取消選取</button>
+    </div>
     <div class="scroll" id="scorewrap" hidden><img id="scoreimg" alt="原譜" style="display:block;width:100%;min-width:720px;background:#fff;border-radius:6px"></div>
     <div class="scroll" id="tabwrap"><svg id="tab" style="display:block" role="img" aria-label="TAB 時間軸"></svg></div>
+  </section>
+
+  <section class="panel">
+    <h2>每一拍怎麼彈</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>位置</th><th>弦 / 格</th><th>音</th><th>節奏</th><th>技巧</th><th>指法</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
   </section>
 
   <section class="panel tm" id="tmPanel">
@@ -264,6 +282,8 @@ details.help b{color:var(--fg)}
       <label for="tmLevel">判定</label><select id="tmLevel"><option value="loose">寬鬆（±80 ms、±50 音分）</option><option value="std" selected>標準（±55 ms、±35 音分）</option><option value="strict">嚴格（±35 ms、±25 音分）</option></select>
       <label for="tmTarget">連續全對</label><input type="number" id="tmTarget" min="1" max="20" value="5" style="width:4em;font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg)"> 次
       <label><input type="checkbox" id="tmDemo"> 測驗時也播放示範音</label>
+      <label><input type="checkbox" id="tmStep"> 一拍一拍驗證</label>
+      <span class="mono2" id="tmRange"></span>
       <label>節拍器音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
       <span class="bpmbox"><span class="lbl">測驗速度</span>
         <button class="step" data-step="-5">−5</button><button class="step" data-step="-1">−1</button>
@@ -283,14 +303,6 @@ details.help b{color:var(--fg)}
     <ul id="tmErrs"></ul>
     <div><h2 style="font-size:1.15rem">紀錄</h2><div id="tmHist"></div>
       <div class="row" style="margin-top:8px"><button id="tmCsv">匯出 CSV</button><button id="tmClear">清除紀錄</button><span class="mono2" id="tmStoreNote">紀錄存在這台電腦的瀏覽器裡</span></div></div>
-  </section>
-
-  <section class="panel">
-    <h2>每一拍怎麼彈</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>位置</th><th>弦 / 格</th><th>音</th><th>節奏</th><th>技巧</th><th>指法</th><th></th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table></div>
   </section>
 
   <section class="panel notes" id="notes"></section>
@@ -398,6 +410,7 @@ function staffEvents(){
     // 一個音符寫得完、又不跨小節 → 照舊；不然拆成幾個音符用延音線連起來 (cont)
     const one=durOf(endQ-e.t);
     const segs=endQ<=mEnd+1e-6&&Math.abs(one.v-(endQ-e.t))<0.03?[{t:e.t,v:one.v}]:splitLen(e.t,endQ);
+    if(!segs.length)segs.push({t:e.t,v:one.v});   // 兩個音靠太近 (< 0.1 拍)：照舊寫一個音符
     e.d=durOf(segs[0].v);e.stac=segs.length===1&&e.d.v>=0.5&&sus-e.t<0.75*e.d.v;out.push(e);
     let prev=e;
     segs.slice(1).forEach(s=>{const c={t:s.t,mi:measureAt(s.t+1e-6),d:durOf(s.v),cont:1,stac:false,
@@ -581,9 +594,52 @@ function drawTab(){
   // PM markers per measure-beat
   const pmT=[...new Set(V.filter(v=>v.pm).map(v=>Math.round(v.n[0].t*4)/4))];
   pmT.forEach(t=>{const m=el('text',{x:tx(t),y:ty(NSTR)+40,'font-size':9,fill:'var(--pm)'},tab);m.textContent='PM';});
+  selG=el('g',{'pointer-events':'none'},tab);drawSel();
   errG=el('g',{},tab);
   ph=el('line',{x1:tx(0),x2:tx(0),y1:24,y2:ty(NSTR)+12,stroke:'var(--accent)','stroke-width':2.5},tab);
 }
+
+/* ================= 選取範圍：在五線譜 / TAB 上拖曳圈選拍子 =================
+   滑鼠直接拖；手機勾「用手指圈選」再拖 (不勾時手指是左右捲動)。點一下 = 選那一拍。
+   播放、逐拍播放 (⏮ ▶ ⏭ / 鍵盤 ← →)、測驗都只用選取的範圍。 */
+let SEL=null,STEP=null,selG=null,drag=null;
+function beatGrid(){const g=[];MEAS.forEach(m=>{const u=unitOf(m);for(let b=m.start;b<m.start+m.len-1e-6;b+=u)g.push(b);});g.push(TOTAL);return g;}
+function snapDn(b){const g=beatGrid();let r=0;for(let i=0;i<g.length-1;i++)if(g[i]<=b+1e-6)r=g[i];return r;}
+function beatEnd(x){for(const y of beatGrid())if(y>x+1e-6)return y;return TOTAL;}
+function selRange(){return SEL?[SEL.a,SEL.b]:[0,TOTAL];}
+function stepBeats(){const [a,b]=selRange();return beatGrid().slice(0,-1).filter(x=>x>=a-1e-6&&x<b-1e-6);}
+const inRange=(v,a,b)=>v.n[0].t>=a-1e-6&&v.n[0].t<b-1e-6;
+function setSel(a,b){a=snapDn(a);b=Math.max(beatEnd(a),beatEnd(snapDn(Math.max(a,b-1e-3))));
+  SEL=(a<=1e-6&&b>=TOTAL-1e-6)?null:{a,b};STEP=null;drawSel();selInfo();}
+function drawSel(){if(!selG)return;selG.innerHTML='';const H=+tab.viewBox.baseVal.height||300;
+  const box=(a,b,op)=>el('rect',{x:tx(a)-6,y:0,width:tx(b)-tx(a),height:H,fill:'var(--accent)',opacity:op,rx:4},selG);
+  if(SEL)box(SEL.a,SEL.b,0.12);
+  if(STEP!=null){const x=stepBeats()[STEP];if(x!=null)box(x,beatEnd(x),0.2);}}
+function rangeTxt(){if(!SEL)return '整句';const bs=stepBeats();return `${beatLabel(SEL.a)} → ${beatLabel(bs[bs.length-1])}（${bs.length} 拍）`;}
+function selInfo(){if(!L)return;const bs=stepBeats();
+  $('selInfo').textContent=(SEL?`選取：${rangeTxt()}`:'用滑鼠在譜上拖曳，圈起要練的範圍（點一下 = 選一拍）')+(STEP!=null?`　·　逐拍 ${STEP+1} / ${bs.length}：${beatLabel(bs[STEP])}`:'');
+  $('selPlay').textContent=SEL?'▶ 播放選取':'▶ 播放整句';$('selClear').hidden=!SEL;
+  $('tmRange').textContent='測驗範圍：'+rangeTxt();}
+function evBeat(e){const r=tab.getBoundingClientRect(),w=+tab.viewBox.baseVal.width||r.width;return Math.max(0,Math.min(TOTAL-1e-3,((e.clientX-r.left)*w/r.width-TP+6)/TW));}
+tab.addEventListener('pointerdown',e=>{if(!L||e.button>0||(e.pointerType!=='mouse'&&!$('selMode').checked))return;
+  drag={b0:evBeat(e),x0:e.clientX,moved:false};try{tab.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
+tab.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x0)>5)drag.moved=true;if(!drag.moved)return;
+  const w=$('tabwrap'),r=w.getBoundingClientRect();if(e.clientX>r.right-30)w.scrollLeft+=12;else if(e.clientX<r.left+30)w.scrollLeft-=12;
+  const b=evBeat(e);setSel(Math.min(b,drag.b0),Math.max(b,drag.b0));});
+const dragEnd=()=>{if(!drag)return;const d=drag;drag=null;if(!d.moved){const a=snapDn(d.b0);setSel(a,beatEnd(a));}};
+tab.addEventListener('pointerup',dragEnd);tab.addEventListener('pointercancel',()=>{drag=null;});
+$('selMode').onchange=()=>tab.classList.toggle('selon',$('selMode').checked);
+$('selClear').onclick=()=>{SEL=null;STEP=null;drawSel();selInfo();};
+$('selPlay').onclick=()=>{if(TM.run)tmStop(false);const [a,b]=selRange();play(a,b,$('loop').checked,false);};
+function stepPlay(d){if(!L)return;if(TM.run)tmStop(false);const bs=stepBeats();if(!bs.length)return;
+  STEP=STEP==null?(d<0?bs.length-1:0):Math.max(0,Math.min(bs.length-1,STEP+d));drawSel();selInfo();
+  const x=bs[STEP],y=beatEnd(x);ERR_FOCUS=null;
+  try{const w=$('tabwrap');if(tx(x)<w.scrollLeft+20||tx(y)>w.scrollLeft+w.clientWidth-20)w.scrollLeft=tx(x)-w.clientWidth/3;}catch(_){}
+  if(!V.some(v=>inRange(v,x,y))){stopAll();render(x);return;}   // 這拍沒有新的音 (延音 / 休止)
+  play(x,y,false,true);}
+$('stepPrev').onclick=()=>stepPlay(-1);$('stepNext').onclick=()=>stepPlay(1);$('stepCur').onclick=()=>stepPlay(0);
+document.addEventListener('keydown',e=>{if(!L||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test((e.target.tagName||'')))return;
+  if(e.key==='ArrowRight'){e.preventDefault();stepPlay(1);}else if(e.key==='ArrowLeft'){e.preventDefault();stepPlay(-1);}});
 
 /* ================= table / header ================= */
 function drawText(){
@@ -764,7 +820,7 @@ function play(from,to,loop,single){if(!single)ERR_FOCUS=null;
   };
   raf=requestAnimationFrame(tick);
 }
-$('play').onclick=()=>{if(TM.run)tmStop(false);if(state)stopAll();else play(0,TOTAL,$('loop').checked,false);};
+$('play').onclick=()=>{if(TM.run)tmStop(false);if(state)stopAll();else{const [a,b]=selRange();play(a,b,$('loop').checked,false);}};
 $('stop').onclick=()=>{stopAll();if(L)render(0);};
 /* ---- 速度 (BPM)：播放和測驗共用，每個 lick 記住上次用的速度 ---- */
 const PCTS=[50,60,70,80,90,100];let curBpm=0;
@@ -915,9 +971,9 @@ function yin(x,start,sr){
   const a=cm[best-1],b=cm[best],c=cm[best+1],den=a-2*b+c,sh=den?0.5*(a-c)/den:0;
   return sr/(best+sh);
 }
-function expected(spb){
-  const att=[],pit=[],soft=[],sil=[],T=b=>b*spb;
-  V.forEach(v=>{
+function expected(spb,A=0,B=TOTAL){
+  const att=[],pit=[],soft=[],sil=[],T=b=>(b-A)*spb,VV=V.filter(v=>inRange(v,A,B));
+  VV.forEach(v=>{
     const n0=v.n[0],ghost=(v.vel||1)<0.5;
     const t2=(n0.k==='grace'&&v.n[1])?v.n[1].t:n0.t;
     att.push({t:T(n0.t),t2:T(t2),beat:t2,poly:1,opt:ghost});
@@ -929,27 +985,27 @@ function expected(spb){
   });
   att.sort((a,b)=>a.t-b.t);const M=[];
   att.forEach(a=>{const p=M[M.length-1];if(p&&a.t-p.t<0.04){p.poly++;p.opt=p.opt&&a.opt;p.t2=Math.max(p.t2,a.t2);}else M.push(Object.assign({},a));});
-  V.forEach(v=>{if(v.dead||v.harm||(v.vel||1)<0.5)return;
+  VV.forEach(v=>{if(v.dead||v.harm||(v.vel||1)<0.5)return;
     v.n.forEach((n,i)=>{if(n.k==='tie'||n.k==='grace'||n.tr||n.out)return;
-      const nEnd=v.n[i+1]?v.n[i+1].t:v.end;
-      if(V.some(w=>w!==v&&w.n[0].t<Math.min(nEnd,n.t+0.5)-0.01&&w.end>n.t+0.2))return; // 同時有別的弦在響：不檢查音高
+      const nEnd=Math.min(B,v.n[i+1]?v.n[i+1].t:v.end);
+      if(VV.some(w=>w!==v&&w.n[0].t<Math.min(nEnd,n.t+0.5)-0.01&&w.end>n.t+0.2))return; // 同時有別的弦在響：不檢查音高
       let m=TUNE[v.s-1]+(n.hp!=null?n.hp:n.f),at=n.t,until=nEnd,bend=false;
       if(n.bp){let top=0,tb=0;n.bp.forEach(p=>{if(p[1]>top){top=p[1];tb=p[0];}});if(top>0.4){m+=top;at=n.t+tb;until=Math.min(nEnd,at+0.3);bend=true;}}
       else if(n.k==='bend'){m+=n.st||2;at=n.t+0.25;bend=true;}
       if(T(until)-T(at)<0.08)return;
       pit.push({t:T(at),t2:T(until),beat:n.t,midi:m,bend,vib:v.vib!=null,slide:n.k==='slide'&&!bend});});
   });
-  const iv=V.map(v=>[v.n[0].t,v.end]).sort((a,b)=>a[0]-b[0]);let cur=0;
+  const iv=VV.map(v=>[v.n[0].t,v.end]).sort((a,b)=>a[0]-b[0]);let cur=A;
   iv.forEach(([s,e])=>{if(s-cur>=0.25)sil.push({t:T(cur),t2:T(s),beat:cur});cur=Math.max(cur,e);});
-  if(TOTAL-cur>=0.25)sil.push({t:T(cur),t2:T(TOTAL),beat:cur});
+  if(B-cur>=0.25)sil.push({t:T(cur),t2:T(B),beat:cur});
   return {att:M,pit,soft,sil};
 }
-function analyze(x,sr,spb,P,pre){
+function analyze(x,sr,spb,P,pre,A=0,B=TOTAL){
   const {Lv,hop}=envelope(x,sr);
   const srt=Array.from(Lv).sort((a,b)=>a-b),floor=srt[Math.floor(srt.length*0.1)]||-120;
   // 麥克風模式：房間殘響讓前一個音還在響，能量上升不明顯；這種「弱起音」只拿來對應該彈的音，不算多出來的音
   const ons=onsets(x,sr,Lv,hop,floor,P.mic).map(o=>({t:o.t-pre,pk:o.pk,weak:o.weak}));
-  const E=expected(spb),errs=[],used=new Set();
+  const E=expected(spb,A,B),errs=[],used=new Set();
   E.att.forEach((a,i)=>{
     const pv=E.att[i-1],nx=E.att[i+1];
     const lo=a.t-Math.min(0.15,pv?(a.t-pv.t2)*0.5:0.15),hi=a.t2+Math.min(0.15,nx?(nx.t-a.t2)*0.5:0.15);
@@ -963,11 +1019,11 @@ function analyze(x,sr,spb,P,pre){
   const pks=E.att.filter(a=>a.on).map(a=>a.on.pk).sort((a,b)=>a-b);
   const ref=pks.length?pks[Math.floor(pks.length/2)]:(srt[Math.floor(srt.length*0.95)]||0);
   const matched=pks.length/Math.max(1,E.att.filter(a=>!a.opt).length);
-  if(matched<0.3)return {errs:[{beat:0,type:'miss',msg:TM.micOn?'幾乎沒有收到吉他聲：手機靠近音箱一點、音箱開大聲一點，或重新校正延遲':'幾乎沒有收到吉他聲：檢查導線、INST 鍵、增益和輸入聲道'}],meanOff:0,silent:true};
-  ons.forEach((o,j)=>{if(used.has(j)||o.weak||o.t<-0.1||o.t>TOTAL*spb+0.25||o.pk<ref-P.extra)return;
+  if(matched<0.3)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到吉他聲：手機靠近音箱一點、音箱開大聲一點，或重新校正延遲':'幾乎沒有收到吉他聲：檢查導線、INST 鍵、增益和輸入聲道'}],meanOff:0,silent:true};
+  ons.forEach((o,j)=>{if(used.has(j)||o.weak||o.t<-0.1||o.t>(B-A)*spb+0.25||o.pk<ref-P.extra)return;
     if(E.soft.some(([a,b])=>o.t>a-0.08&&o.t<b+0.08))return;
     if(E.att.some(a=>a.poly>1&&o.t>a.t-0.02&&o.t<a.t2+0.05))return;
-    errs.push({beat:o.t/spb,type:'extra',msg:'多出一個音（碰到別的弦、沒護弦或多撥一下）'});});
+    errs.push({beat:A+o.t/spb,type:'extra',msg:'多出一個音（碰到別的弦、沒護弦或多撥一下）'});});
   E.sil.forEach(s=>{const a=s.t+0.12,b=s.t2-0.03;if(b-a<0.05)return;let mx=-200;
     for(let k=Math.floor((a+pre)/hop);k<Math.floor((b+pre)/hop);k++)if(k>=0&&k<Lv.length&&Lv[k]>mx)mx=Lv[k];
     if(mx>ref-P.rest)errs.push({beat:s.beat,type:'rest',msg:'休止時還有聲音（沒止音／沒護弦）'});});
@@ -991,41 +1047,57 @@ function analyze(x,sr,spb,P,pre){
 // 麥克風收到的是房間的聲音：殘響讓止音慢一點、環境雜音多一點，所以放寬止音 6 dB、雜音 3 dB
 function micPreset(P,mic){return mic?Object.assign({},P,{rest:P.rest-6,extra:P.extra+3,mic:true}):P;}
 function unitOf(m){const den=+String(m.ts).split('/')[1]||4;return den===8?1.5:4/den;}
-function tmStart(kind){
+// 測驗範圍 = 選取範圍 (沒選 = 整句)；勾「一拍一拍驗證」時一次只考一拍，過了自動換下一拍 (練習 1 次對、正式測驗連續 N 次對)
+function tmStart(kind,cont){
   if(!L)return;
   if(!TM.proc){tmMsg(isMic()?'請先按「連接麥克風」。':'請先按「連接錄音介面」。','bad');return;}
   ERR_FOCUS=null;tmStop(true);stopAll();ctx.resume();CLICK_HI=!!TM.micOn;
-  const spb=60/+tempo.value,m0=MEAS[0],u=unitOf(m0),bar=m0.len*spb;
+  let [A,B]=selRange(),beats=null,si=0;
+  if(cont?cont.beats:$('tmStep').checked){
+    beats=cont?cont.beats:stepBeats().filter(x=>V.some(v=>inRange(v,x,beatEnd(x))));
+    if(!beats.length){tmMsg('選取的範圍裡沒有要彈的音，請重新圈選。','bad');return;}
+    si=cont?cont.si:0;A=beats[si];B=beatEnd(A);STEP=stepBeats().findIndex(x=>Math.abs(x-A)<1e-6);if(STEP<0)STEP=null;drawSel();selInfo();}
+  const spb=60/+tempo.value,mA=MEAS[measureAt(A)],u=unitOf(mA),bar=mA.len*spb;
   const T0=ctx.currentTime+0.4+bar;
-  for(let i=0;i*u<m0.len-1e-6;i++)clickAt(T0-bar+i*u*spb,i===0);
-  TM.run={kind,spb,T0,len:TOTAL*spb,gap:bar,u,sched:-1,next:0,streak:0,best:0,attempts:0,clean:0,
-    target:Math.max(1,+$('tmTarget').value||5),P:micPreset(PRESET[$('tmLevel').value]||PRESET.std,TM.micOn),demo:$('tmDemo').checked,level:$('tmLevel').value,tempo:+tempo.value};
-  drawStreak();$('tmErrs').innerHTML='';clearErrMarks();
-  tmMsg(kind==='test'?`正式測驗：連續 ${TM.run.target} 次全對才過關，錯一次就歸零。預備拍後開始。`:'練習：每彈完一次就會告訴你哪裡錯。預備拍後開始。','');
+  for(let i=0;i*u<mA.len-1e-6;i++)clickAt(T0-bar+i*u*spb,i===0);
+  const target=Math.max(1,+$('tmTarget').value||5);
+  const RUN=TM.run={kind,spb,A,B,beats,si,T0,len:(B-A)*spb,gap:bar,u,mLen:mA.len,sched:-1,next:0,streak:0,best:0,attempts:0,clean:0,
+    target:beats&&kind!=='test'?1:target,P:micPreset(PRESET[$('tmLevel').value]||PRESET.std,TM.micOn),demo:$('tmDemo').checked,level:$('tmLevel').value,tempo:+tempo.value};
+  if(cont)['attempts','clean','best'].forEach(k=>RUN[k]=cont[k]);
+  drawStreak();
+  if(!cont){$('tmErrs').innerHTML='';clearErrMarks();
+    const rg=beats?`一拍一拍（共 ${beats.length} 拍），從 ${beatLabel(A)} 開始；`:SEL?`範圍 ${rangeTxt()}；`:'';
+    tmMsg(rg+(kind==='test'?`正式測驗：${beats?'每一拍':''}連續 ${target} 次全對才過關，錯一次就歸零。預備拍後開始。`:beats?'練習：每一拍彈對就換下一拍。預備拍後開始。':'練習：每彈完一次就會告訴你哪裡錯。預備拍後開始。'),'');}
   $('tmStop').disabled=false;
-  const loop=()=>{const R=TM.run;if(!R)return;const now=ctx.currentTime,per=R.len+R.gap;
+  const loop=()=>{const R=TM.run;if(!R||R!==RUN)return;const now=ctx.currentTime,per=R.len+R.gap;
     const k=Math.floor((now-R.T0)/per);
     for(let j=Math.max(0,R.sched+1);j<=k+1;j++){const S=R.T0+j*per;if(S-now>1.2)break;
-      clicksFor(S,0,TOTAL,R.spb);
-      for(let i=0;i*R.u<MEAS[0].len-1e-6;i++)clickAt(S+R.len+i*R.u*R.spb,i===0);
-      if(R.demo)V.forEach(v=>schedVoice(v,b=>S+b*R.spb,R.spb));
+      clicksFor(S,R.A,R.B,R.spb);
+      for(let i=0;i*R.u<R.mLen-1e-6;i++)clickAt(S+R.len+i*R.u*R.spb,i===0);
+      if(R.demo)V.forEach(v=>{if(inRange(v,R.A,R.B))schedVoice(v,b=>S+(b-R.A)*R.spb,R.spb);});
       R.sched=j;}
     const S=R.T0+Math.max(0,k)*per,pos=now-S;
-    if(now<R.T0)render(-0.001);else if(pos<R.len)render(pos/R.spb);
-    $('tmPhase').textContent=now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次';
+    if(now<R.T0)render(R.A-0.001);else if(pos<R.len)render(R.A+pos/R.spb);
+    const stp=R.beats?`第 ${R.si+1} / ${R.beats.length} 拍（${beatLabel(R.A)}）· `:'';
+    $('tmPhase').textContent=stp+(now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次');
     if(now>R.T0+R.next*per+R.len+0.6){tmJudge(R.next);R.next++;}
     nodes=nodes.filter(n=>n.end>now-0.5);
-    if(TM.run)TM.run.raf=requestAnimationFrame(loop);};
-  TM.run.raf=requestAnimationFrame(loop);
+    if(TM.run===RUN)RUN.raf=requestAnimationFrame(loop);};
+  RUN.raf=requestAnimationFrame(loop);
   audBegin();
 }
 function tmJudge(j){
   const R=TM.run;if(!R)return;const per=R.len+R.gap,S=R.T0+j*per,lat=TM.latency;
   const x=grab(S-TM.pre+lat,S+R.len+0.45+lat);
-  TM.lastTake={x,spb:R.spb,pre:TM.pre};const res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre);
+  TM.lastTake={x,spb:R.spb,pre:TM.pre,A:R.A};const res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre,R.A,R.B);
   R.attempts++;const ok=!res.errs.length;
   if(ok){R.streak++;R.clean++;R.best=Math.max(R.best,R.streak);}else R.streak=0;
   drawStreak();showErrs(res);logAttempt(R,ok,res);
+  if(R.beats&&R.streak>=R.target){
+    if(R.si+1>=R.beats.length){tmMsg(`🎉 ${R.beats.length} 拍全部通過！♩${R.tempo}（共彈 ${R.attempts} 次）。可以取消「一拍一拍驗證」整段連起來試試。`,'ok');
+      if(R.kind==='test')logSession(R,'PASS');tmStop(true);return;}
+    tmMsg(`✔ ${beatLabel(R.A)} 過關！換下一拍 ${beatLabel(R.beats[R.si+1])}…`,'ok');
+    tmStart(R.kind,{beats:R.beats,si:R.si+1,attempts:R.attempts,clean:R.clean,best:R.best});return;}
   if(R.kind==='test'&&R.streak>=R.target){
     tmMsg(`PASS！♩${R.tempo} 連續 ${R.target} 次全對（共彈 ${R.attempts} 次）。${R.tempo<origBpm()?`下次可以試 ♩${Math.min(origBpm(),R.tempo+5)}（原速 ${origBpm()}）。`:''}`,'ok');logSession(R,'PASS');tmStop(true);return;}
   const off=Math.round(res.meanOff*1000);
@@ -1060,11 +1132,11 @@ function errShow(e,mine){
   if(!mine){play(r.from,r.to,false,true);return;}
   const A=TM.lastTake;if(!A){tmMsg('還沒有你彈的錄音，請先練習一次。','bad');return;}
   initAudio();ctx.resume();stopAll();
-  const sr=ctx.sampleRate,a=Math.max(0,r.from*A.spb+A.pre-0.15),b=Math.min(A.x.length/sr,r.to*A.spb+A.pre+0.4);
+  const sr=ctx.sampleRate,A0=A.A||0,a=Math.max(0,(r.from-A0)*A.spb+A.pre-0.15),b=Math.min(A.x.length/sr,(r.to-A0)*A.spb+A.pre+0.4);
   const n=Math.max(1,Math.round((b-a)*sr)),i0=Math.round(a*sr),buf=ctx.createBuffer(1,n,sr),d=buf.getChannelData(0);
   d.set(A.x.subarray(i0,Math.min(A.x.length,i0+n)));let pk=0;for(let i=0;i<n;i++){const v=Math.abs(d[i]);if(v>pk)pk=v;}
   const g=ctx.createGain();g.gain.value=pk>0?Math.min(8,0.5/pk):1;const src=ctx.createBufferSource();src.buffer=buf;src.connect(g);g.connect(ctx.destination);
-  const t0=ctx.currentTime+0.05,dur=n/sr,b0=(a-A.pre)/A.spb;src.start(t0);nodes.push({amp:g,o:[src],end:t0+dur});
+  const t0=ctx.currentTime+0.05,dur=n/sr,b0=A0+(a-A.pre)/A.spb;src.start(t0);nodes.push({amp:g,o:[src],end:t0+dur});
   tmMsg(`🎧 播放你這次彈的 ${beatLabel(r.from)} 附近（紅圈 = ${ETYPE[e.type]}的位置）`,'');
   const tick=()=>{if(!nodes.length)return;const now=ctx.currentTime;if(now>t0+dur){render(Math.max(r.from,Math.min(e.beat,r.to-0.001)));return;}
     render(Math.max(0,b0+Math.max(0,now-t0)/A.spb));raf=requestAnimationFrame(tick);};
@@ -1172,9 +1244,9 @@ window.__lickSelfTest=async(opt={})=>{
 function loadLick(l){
   stopAll();
   L=normalize(l);V=L.voices;ROWS=L.rows;TOTAL=L.total||L.measures.reduce((a,m)=>a+m.len,0);
-  TUNE=L.tuning;NSTR=TUNE.length;MEAS=L.measures;lastRow=-1;lastDesc='';
+  TUNE=L.tuning;NSTR=TUNE.length;MEAS=L.measures;lastRow=-1;lastDesc='';SEL=null;STEP=null;
   tempo.max=Math.max(220,L.bpm||90);setBpm(bpmMemo()||L.bpm||90,{init:true});
-  if(typeof tmStop==='function')tmStop(true);drawBoard();drawTab();drawText();render(0);drawHistory();drawStreak();$('tabwrap').scrollLeft=0;
+  if(typeof tmStop==='function')tmStop(true);drawBoard();drawTab();drawText();render(0);drawHistory();drawStreak();selInfo();$('tabwrap').scrollLeft=0;
 }
 
 /* ================= 原曲 / 無吉他伴奏 mp3 (使用者自己的檔案，存在 IndexedDB；不上傳) =================
@@ -1245,8 +1317,8 @@ function audBeat(now){
   const S=state;
   if(S&&!S.single){const b=now<S.playL?S.from-(S.playL-now)/S.spb:S.from+(now-S.playL)/S.spb;return (!S.loop&&b>S.to+0.3)?null:{b,spb:S.spb};}
   const R=TM.run;
-  if(R&&!TM.micOn){const per=R.len+R.gap;if(now<R.T0)return {b:-(R.T0-now)/R.spb,spb:R.spb};
-    const k=Math.floor((now-R.T0)/per),pos=now-R.T0-k*per;return {b:pos<R.len?pos/R.spb:-(per-pos)/R.spb,spb:R.spb};}
+  if(R&&!TM.micOn){const per=R.len+R.gap;if(now<R.T0)return {b:(R.A||0)-(R.T0-now)/R.spb,spb:R.spb};
+    const k=Math.floor((now-R.T0)/per),pos=now-R.T0-k*per;return {b:(R.A||0)+(pos<R.len?pos/R.spb:-(per-pos)/R.spb),spb:R.spb};}
   return null;
 }
 function audSync(){
