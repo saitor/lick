@@ -1081,16 +1081,21 @@ function liveJudge(R,k,S,pos){
     if(n.soft&&why==='漏彈')why=null;
     LV.map.set(n,{bad:!!why,why,m:n.m,at});});
 }
-function liveMarks(g,X,Y,cl){   // 在遊戲畫面上畫 ✓ / Miss (X(note,s,f)、Y(s) 是位置；cl 限制 x 範圍)
-  const LV=TM.run&&TM.run.live;if(!LV)return;const now=performance.now();
-  LV.map.forEach(st=>{const age=(now-st.at)/1000;if(age>1.2)return;
-    const x=Math.max(cl[0],Math.min(cl[1],X(st))),y=Y(st)-age*22;g.globalAlpha=Math.min(1,(1.2-age)*2.5);
-    const txt=st.bad?'Miss ✕':'✓',sub=st.bad?st.why:'';g.font='800 15px system-ui,sans-serif';
-    const w=g.measureText(txt).width+16,c=st.bad?'#ff4d5e':'#3ddc84';
-    g.save();g.shadowColor=c;g.shadowBlur=10;g.fillStyle=c;rrect(g,x-w/2,y-12,w,22,11);g.fill();g.restore();
-    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y);
-    if(sub){g.font='700 11px system-ui,sans-serif';const w2=g.measureText(sub).width+12;g.fillStyle='rgba(18,24,34,.9)';rrect(g,x-w2/2,y+11,w2,17,8);g.fill();g.fillStyle='#ff9aa5';g.fillText(sub,x,y+20);}
-    g.textBaseline='alphabetic';g.textAlign='start';g.globalAlpha=1;});
+function liveMarks(g,X,Y,cl){   // 在遊戲畫面上畫 ✓ / Miss (X(st)、Y(st) 是位置；cl 限制 x 範圍)；小標籤，重疊時自動往上錯開
+  const LV=TM.run&&TM.run.live;if(!LV)return;const now=performance.now(),placed=[];
+  const list=[];LV.map.forEach(st=>{const age=(now-st.at)/1000;if(age<=1.2)list.push([st,age]);});
+  list.sort((a,b)=>a[0].at-b[0].at);
+  g.textAlign='center';g.textBaseline='middle';g.font='800 12px system-ui,sans-serif';
+  list.forEach(([st,age])=>{
+    const txt=st.bad?`Miss ${st.why||''}`.trim():'✓',w=st.bad?g.measureText(txt).width+12:20,h=17;
+    let x=Math.max(cl[0],Math.min(cl[1],X(st))),y=Y(st)-age*14;
+    for(let k=0;k<6&&placed.some(r=>Math.abs(r.x-x)<(r.w+w)/2+2&&Math.abs(r.y-y)<h+2);k++)y-=h+3;   // 跟已經畫的標籤重疊就往上移
+    placed.push({x,y,w});
+    const c=st.bad?'#ff4d5e':'#2fcf78';g.globalAlpha=Math.min(1,(1.2-age)*2.5);
+    g.fillStyle=c;rrect(g,x-w/2,y-h/2,w,h,h/2);g.fill();
+    g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;rrect(g,x-w/2,y-h/2,w,h,h/2);g.stroke();
+    g.fillStyle='#fff';g.fillText(txt,x,y+0.5);g.globalAlpha=1;});
+  g.textBaseline='alphabetic';g.textAlign='start';
 }
 
 /* ================= 🎮 音樂遊戲畫面 (音符落到琴鍵上) =================
@@ -1128,7 +1133,7 @@ function hwDraw(beat){HW.real=beat;
     g.globalAlpha=1;});
   // 判定線 = 琴鍵的頂端
   g.save();g.shadowColor='#c77dff';g.shadowBlur=10;g.fillStyle='#e2b6ff';g.fillRect(0,yb-2,W,3);g.restore();
-  liveMarks(g,st=>{const k=KX[st.m];return k?(k.x+k.w/2)*kx:-99;},()=>yb-40,[30,W-30]);   // 測驗中：彈過的音標 ✓ / Miss
+  liveMarks(g,st=>{const k=KX[st.m];return k?(k.x+k.w/2)*kx:-99;},()=>yb-16,[30,W-30]);   // 測驗中：彈過的音標 ✓ / Miss
   // 預備拍倒數
   const run=(state&&!state.single)||TM.run;
   if(run&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
