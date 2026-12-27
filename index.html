@@ -101,6 +101,7 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .viewnav{padding:10px 12px}
 .vtabs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
 .viewnav button{padding:6px 10px;font-size:.88rem;min-height:0;min-width:0;white-space:nowrap}
+.vtabs button{flex:0 0 auto;padding:6px 8px}
 .viewnav .selbar{gap:6px 8px}
 .viewnav #selInfo{font-size:.8rem}
 .vtabs [role=tab]{font-weight:700}
@@ -200,7 +201,7 @@ details.help b{color:var(--fg)}
 
 
   <section class="panel viewnav" id="viewNav">
-    <div class="vtabs" role="tablist" aria-label="切換畫面"><button role="tab" data-v="hw">🎮 遊戲畫面</button><button role="tab" data-v="fb">🎸 指板</button><button role="tab" data-v="tab">🎼 譜面</button><button class="jump" id="toQuiz">🎯 測驗 ↓</button></div>
+    <div class="vtabs" role="tablist" aria-label="切換畫面"><button role="tab" data-v="hw">🎮 遊戲</button><button role="tab" data-v="fb">🎸 指板</button><button role="tab" data-v="tab">🎼 譜面</button><button class="jump" id="toQuiz">🎯 測驗 ↓</button></div>
     <div class="vnquiz" id="vnQuiz" hidden><span id="vnPhase" class="mono2"></span><span id="vnMsg"></span><button id="vnStop">■ 停止測驗</button></div>
     <div class="controls selbar" id="selBar">
       <span class="mono2" id="selInfo"></span>
