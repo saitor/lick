@@ -994,6 +994,7 @@ function tmStart(kind,cont){
       R.sched=j;}
     const S=R.T0+Math.max(0,k)*per,pos=now-S;
     const real=now<R.T0?R.A-(R.T0-now)/R.spb:pos<R.len?R.A+pos/R.spb:R.A+(pos-per)/R.spb;   // 休息小節 = 下一次的預備拍：音符先落下來
+    if(now>=R.T0&&k>=0&&pos<R.len+0.7)liveJudge(R,k,S,pos);
     if(now<R.T0)render(R.A-0.001,real);else if(pos<R.len)render(R.A+pos/R.spb);else hwDraw(real);
     const stp=R.beats?`第 ${R.si+1} / ${R.beats.length} 拍（${beatLabel(R.A)}）· `:'';
     $('tmPhase').textContent=stp+(now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次');
@@ -1057,6 +1058,41 @@ function errShow(e,mine){
 }
 $('tmErrs').addEventListener('click',ev=>{const bt=ev.target.closest('button[data-e]');if(!bt)return;const er=(TM.lastErrs||[])[+bt.dataset.e];if(er)errShow(er,!!bt.dataset.mine);});
 
+/* ---- 測驗中即時顯示 ✓ / Miss ----
+   每 0.25 秒判一次最近彈過的音 (起音後 0.25 拍)：MIDI 用 analyzeMidi()，錄音介面 / 麥克風用 analyze() (前面整段錄音當背景)。
+   對 = 綠色 ✓、漏彈 / 按錯鍵 / 太早 / 太晚 = 紅色 Miss，畫在那個琴鍵上方。每次彈完的正式判定仍以 tmJudge 為準。 */
+function liveJudge(R,k,S,pos){
+  if(!R.live||R.live.k!==k)R.live={k,map:new Map(),last:0};
+  const LV=R.live,now=ctx.currentTime;if(now-LV.last<0.25)return;LV.last=now;
+  const lat=TM.latency||0,midi=TM.mode==='midi',cutT=Math.min(R.len+0.25,pos-(midi?0.12:0.3)-(midi?0:lat));if(cutT<=0.05)return;
+  const cut=R.A+cutT/R.spb,A2=Math.max(R.A,cut-1.5),B2=Math.min(R.B,cut);if(B2-A2<0.05)return;
+  const pend=P.filter(n=>{if(LV.map.has(n)||!inRange(n,A2,B2))return false;const t2=n.g&&n.tgt?n.tgt.t:n.t;return t2+0.25<=cut;});
+  if(!pend.length)return;
+  let res;try{
+    if(midi){const S2=S+(A2-R.A)*R.spb;
+      const evs=MID.ev.filter(e=>e.t-lat>=S2-0.1&&e.t-lat<=S+cutT+0.25).map(e=>({t:e.t-lat-S2,m:e.m,v:e.v,off:e.off!=null?e.off-lat-S2:null}));
+      res=analyzeMidi(evs,R.spb,R.P,A2,B2);}
+    else{const lead=Math.min((A2-R.A)*R.spb,8),x=grab(S+(A2-R.A)*R.spb-TM.pre-lead+lat,S+cutT+0.25+lat);res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre+lead,A2,B2);}
+  }catch(e){return;}
+  const at=performance.now();
+  pend.forEach(n=>{const t2=n.g&&n.tgt?n.tgt.t:n.t;
+    const e=res.errs.find(e=>(e.type==='miss'||e.type==='time'||e.type==='pitch')&&(Math.abs(e.beat-t2)<0.03||Math.abs(e.beat-n.t)<0.03)&&(!midi||!/(漏彈|按錯鍵|按了)/.test(e.msg)||e.msg.includes(nameOct(n.m))));
+    let why=res.silent?'漏彈':e?(e.type==='time'?(e.msg.startsWith('搶')?'太早':'太晚'):e.type==='pitch'?(midi?'按錯鍵':'音不準'):'漏彈'):null;
+    if(n.soft&&why==='漏彈')why=null;
+    LV.map.set(n,{bad:!!why,why,m:n.m,at});});
+}
+function liveMarks(g,X,Y,cl){   // 在遊戲畫面上畫 ✓ / Miss (X(note,s,f)、Y(s) 是位置；cl 限制 x 範圍)
+  const LV=TM.run&&TM.run.live;if(!LV)return;const now=performance.now();
+  LV.map.forEach(st=>{const age=(now-st.at)/1000;if(age>1.2)return;
+    const x=Math.max(cl[0],Math.min(cl[1],X(st))),y=Y(st)-age*22;g.globalAlpha=Math.min(1,(1.2-age)*2.5);
+    const txt=st.bad?'Miss ✕':'✓',sub=st.bad?st.why:'';g.font='800 15px system-ui,sans-serif';
+    const w=g.measureText(txt).width+16,c=st.bad?'#ff4d5e':'#3ddc84';
+    g.save();g.shadowColor=c;g.shadowBlur=10;g.fillStyle=c;rrect(g,x-w/2,y-12,w,22,11);g.fill();g.restore();
+    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y);
+    if(sub){g.font='700 11px system-ui,sans-serif';const w2=g.measureText(sub).width+12;g.fillStyle='rgba(18,24,34,.9)';rrect(g,x-w2/2,y+11,w2,17,8);g.fill();g.fillStyle='#ff9aa5';g.fillText(sub,x,y+20);}
+    g.textBaseline='alphabetic';g.textAlign='start';g.globalAlpha=1;});
+}
+
 /* ================= 🎮 音樂遊戲畫面 (音符落到琴鍵上) =================
    鍵盤上方的長條 = 要按的鍵，長度 = 按住多久；長條底部碰到琴鍵的那一刻就按下去。跟鍵盤一起左右捲動。
    跟播放 / 測驗共用節拍時鐘：render(b, real) 的 real = 實際拍點 (預備拍時音符先落下來)。看得到約 2.6 秒。 */
@@ -1092,6 +1128,7 @@ function hwDraw(beat){HW.real=beat;
     g.globalAlpha=1;});
   // 判定線 = 琴鍵的頂端
   g.save();g.shadowColor='#c77dff';g.shadowBlur=10;g.fillStyle='#e2b6ff';g.fillRect(0,yb-2,W,3);g.restore();
+  liveMarks(g,st=>{const k=KX[st.m];return k?(k.x+k.w/2)*kx:-99;},()=>yb-40,[30,W-30]);   // 測驗中：彈過的音標 ✓ / Miss
   // 預備拍倒數
   const run=(state&&!state.single)||TM.run;
   if(run&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
