@@ -1145,16 +1145,21 @@ function liveJudge(R,k,S,pos){
     if(p.ghost&&why==='漏彈')why=null;
     LV.map.set(p.n,{bad:!!why,why,s:p.s,f:p.f,at});});
 }
-function liveMarks(g,X,Y,cl){   // 在遊戲畫面上畫 ✓ / Miss (X(note,s,f)、Y(s) 是位置；cl 限制 x 範圍)
-  const LV=TM.run&&TM.run.live;if(!LV)return;const now=performance.now();
-  LV.map.forEach(st=>{const age=(now-st.at)/1000;if(age>1.2)return;
-    const x=Math.max(cl[0],Math.min(cl[1],X(st))),y=Y(st)-age*22;g.globalAlpha=Math.min(1,(1.2-age)*2.5);
-    const txt=st.bad?'Miss ✕':'✓',sub=st.bad?st.why:'';g.font='800 15px system-ui,sans-serif';
-    const w=g.measureText(txt).width+16,c=st.bad?'#ff4d5e':'#3ddc84';
-    g.save();g.shadowColor=c;g.shadowBlur=10;g.fillStyle=c;rrect(g,x-w/2,y-12,w,22,11);g.fill();g.restore();
-    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y);
-    if(sub){g.font='700 11px system-ui,sans-serif';const w2=g.measureText(sub).width+12;g.fillStyle='rgba(18,24,34,.9)';rrect(g,x-w2/2,y+11,w2,17,8);g.fill();g.fillStyle='#ff9aa5';g.fillText(sub,x,y+20);}
-    g.textBaseline='alphabetic';g.textAlign='start';g.globalAlpha=1;});
+function liveMarks(g,X,Y,cl){   // 在遊戲畫面上畫 ✓ / Miss (X(st)、Y(st) 是位置；cl 限制 x 範圍)；小標籤，重疊時自動往上錯開
+  const LV=TM.run&&TM.run.live;if(!LV)return;const now=performance.now(),placed=[];
+  const list=[];LV.map.forEach(st=>{const age=(now-st.at)/1000;if(age<=1.2)list.push([st,age]);});
+  list.sort((a,b)=>a[0].at-b[0].at);
+  g.textAlign='center';g.textBaseline='middle';g.font='800 12px system-ui,sans-serif';
+  list.forEach(([st,age])=>{
+    const txt=st.bad?`Miss ${st.why||''}`.trim():'✓',w=st.bad?g.measureText(txt).width+12:20,h=17;
+    let x=Math.max(cl[0],Math.min(cl[1],X(st))),y=Y(st)-age*14;
+    for(let k=0;k<6&&placed.some(r=>Math.abs(r.x-x)<(r.w+w)/2+2&&Math.abs(r.y-y)<h+2);k++)y-=h+3;   // 跟已經畫的標籤重疊就往上移
+    placed.push({x,y,w});
+    const c=st.bad?'#ff4d5e':'#2fcf78';g.globalAlpha=Math.min(1,(1.2-age)*2.5);
+    g.fillStyle=c;rrect(g,x-w/2,y-h/2,w,h,h/2);g.fill();
+    g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;rrect(g,x-w/2,y-h/2,w,h,h/2);g.stroke();
+    g.fillStyle='#fff';g.fillText(txt,x,y+0.5);g.globalAlpha=1;});
+  g.textBaseline='alphabetic';g.textAlign='start';
 }
 
 /* ================= 🎮 音樂遊戲畫面 (落下式音軌) =================
@@ -1230,7 +1235,7 @@ function hwDraw(beat){HW.real=beat;
     g.globalAlpha=1;});
   // 現在的位置 = 指板外框發光
   g.save();g.shadowColor='#c77dff';g.shadowBlur=12;g.strokeStyle='#e2b6ff';g.lineWidth=2.5;g.strokeRect(fl,yT,fr-fl,yB-yT);g.restore();
-  liveMarks(g,st=>fx(st.f),st=>ys(st.s)-sg*0.55,[fl+34,fr-34]);   // 測驗中：彈過的音標 ✓ / Miss
+  liveMarks(g,st=>fx(st.f),st=>ys(st.s)-sg*0.6,[fl+30,fr-30]);   // 測驗中：彈過的音標 ✓ / Miss
   // 預備拍倒數
   if(live&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
     if(k<=8){g.fillStyle='rgba(255,255,255,.45)';g.font=`800 ${Math.round(H*0.2)}px system-ui,sans-serif`;g.textAlign='center';g.fillText(String(k),VX,H*0.36);}}
