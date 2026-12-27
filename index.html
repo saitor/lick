@@ -1155,20 +1155,24 @@ function hwDraw(beat){HW.real=beat;
   const SC=d=>1/(1+K*Math.max(d,-0.08)),Y=d=>yb-(yb-yh)*(1-SC(d))/(1-s1),X=(u,d)=>cx+u*hb*SC(d);
   const laneU=s=>-1+(2*(N-s)+1)/N;   // 第 s 弦的軌道中心 (-1 ~ 1)
   // 跑道
-  const d0=-0.08,bgG=g.createLinearGradient(0,yh,0,yb);bgG.addColorStop(0,'rgba(60,70,110,.25)');bgG.addColorStop(1,'rgba(70,60,130,.55)');
+  const d0=-0.08,bgG=g.createLinearGradient(0,yh,0,yb);bgG.addColorStop(0,'#2a1d16');bgG.addColorStop(1,'#4a3224');   // 指板 (木頭色)
   g.fillStyle=bgG;g.beginPath();g.moveTo(X(-1,1),Y(1));g.lineTo(X(1,1),Y(1));g.lineTo(X(1,d0),Y(d0));g.lineTo(X(-1,d0),Y(d0));g.closePath();g.fill();
-  for(let i=0;i<=N;i++){const u=-1+2*i/N;g.strokeStyle=i===0||i===N?'rgba(255,255,255,.55)':'rgba(255,255,255,.14)';g.lineWidth=i===0||i===N?2:1;
-    g.beginPath();g.moveTo(X(u,1),Y(1));g.lineTo(X(u,d0),Y(d0));g.stroke();}
+  [-1,1].forEach(u=>{g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2;g.beginPath();g.moveTo(X(u,1),Y(1));g.lineTo(X(u,d0),Y(d0));g.stroke();});
   // 拍線 / 小節線
   MEAS.forEach((m,mi)=>{const u=unitOf(m);for(let b=m.start,k=0;b<m.start+m.len-1e-6;b+=u,k++){const d=(b-beat)/LOOK;if(d<d0||d>1)continue;
-    const bar=k===0;g.strokeStyle=bar?'rgba(255,255,255,.5)':'rgba(255,255,255,.16)';g.lineWidth=bar?2*SC(d):1;
+    const bar=k===0;g.strokeStyle=bar?'rgba(225,230,238,.75)':'rgba(225,230,238,.22)';g.lineWidth=bar?3*SC(d):1.2*SC(d);   // 拍線畫成琴格
     g.beginPath();g.moveTo(X(-1,d),Y(d));g.lineTo(X(1,d),Y(d));g.stroke();
     if(bar&&d>0.02){g.fillStyle='rgba(255,255,255,.6)';g.font=`${Math.max(9,13*SC(d))}px system-ui,sans-serif`;g.textAlign='right';g.fillText('M'+(mi+1),X(-1,d)-6,Y(d)+4);}}});
+  // 六條弦：跟真的吉他一樣由細到粗 (1～3 弦銀色、4～6 弦纏弦是銅色)，方塊就落在弦上
+  for(let s=1;s<=N;s++){const u=laneU(s),w=1.3+(s-1)*0.65,c=HWC[(s-1)%HWC.length],wound=s>=4;
+    const xa=X(u,1),ya=Y(1),xb=X(u,d0),yb2=Y(d0),wa=w*SC(1)/2,wb=w*SC(d0)/2;
+    g.save();g.shadowColor=c;g.shadowBlur=6;g.fillStyle=wound?'#d9a86a':'#e6ebf2';
+    g.beginPath();g.moveTo(xa-wa,ya);g.lineTo(xa+wa,ya);g.lineTo(xb+wb,yb2);g.lineTo(xb-wb,yb2);g.closePath();g.fill();g.restore();}
   // 判定線
   g.save();g.shadowColor='#c77dff';g.shadowBlur=14;g.strokeStyle='#e2b6ff';g.lineWidth=4;
   g.beginPath();g.moveTo(X(-1.03,0),yb);g.lineTo(X(1.03,0),yb);g.stroke();g.restore();
   const [ra,rb]=hwRange(),lw=2*hb/N;
-  for(let s=1;s<=N;s++){const x=X(laneU(s),0),c=HWC[(s-1)%HWC.length];g.globalAlpha=0.35;g.strokeStyle=c;g.lineWidth=2;rrect(g,x-lw*0.4,yb-10,lw*0.8,20,7);g.stroke();g.globalAlpha=1;}   // 每條弦的目標框
+  for(let s=1;s<=N;s++){const x=X(laneU(s),0),c=HWC[(s-1)%HWC.length];g.strokeStyle=c;g.lineWidth=2.5;g.globalAlpha=0.8;g.beginPath();g.ellipse(x,yb,lw*0.28,11,0,0,Math.PI*2);g.stroke();g.globalAlpha=1;}   // 每條弦在判定線上的目標圈
   // 音符
   const fx=[];
   V.forEach(v=>{const col=v.dead?'#9aa3b2':HWC[(v.s-1)%HWC.length],u=laneU(v.s);
@@ -1199,7 +1203,7 @@ function hwDraw(beat){HW.real=beat;
     g.fillStyle=gr;g.beginPath();g.ellipse(x,yb,r,r*0.45,0,0,Math.PI*2);g.fill();g.globalAlpha=1;});
   // 弦名
   g.font='600 12px system-ui,sans-serif';g.textAlign='center';
-  for(let s=1;s<=N;s++){g.fillStyle=HWC[(s-1)%HWC.length];g.fillText(`${s} ${nm(TUNE[s-1])}`,X(laneU(s),0),H-6);}
+  for(let s=1;s<=N;s++){const x=X(laneU(s),0),tx2=`${s} ${nm(TUNE[s-1])}`,tw=g.measureText(tx2).width+10;g.fillStyle='rgba(18,24,34,.9)';rrect(g,x-tw/2,H-21,tw,18,9);g.fill();g.fillStyle=HWC[(s-1)%HWC.length];g.fillText(tx2,x,H-7);}
   // 預備拍倒數
   const run=(state&&!state.single)||TM.run;
   if(run&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
