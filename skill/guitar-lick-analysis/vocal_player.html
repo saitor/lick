@@ -268,6 +268,14 @@ tbody tr{cursor:pointer}
   <section class="panel tips" aria-label="練習重點">
     <h2>這句練什麼</h2>
     <ul id="phTips"></ul>
+    <h2 style="margin-top:14px">男生練女聲：10 分鐘流程</h2>
+    <ol>
+      <li><b>共鳴 3 分鐘</b>：<a href="#w005-1" onclick="window.scrollTo(0,0)">暖聲 5「嘿」</a>，聲音小而亮。聽起來悶、像男生就多練這個。</li>
+      <li><b>閉合 3 分鐘</b>：<a href="#w006-1" onclick="window.scrollTo(0,0)">暖聲 6「嗯→ㄋㄟ」</a>，聲音實、不漏氣。聽起來虛、像假音就多練這個。</li>
+      <li><b>換聲 2 分鐘</b>：<a href="#w007-1" onclick="window.scrollTo(0,0)">暖聲 7「嗚」</a>，由低滑到高再回來。會破音就多練這個。</li>
+      <li><b>套旋律 2 分鐘</b>：<a href="#w008-1" onclick="window.scrollTo(0,0)">暖聲 8「ㄋㄟ」</a>，再挑一句歌：先唸、再用「ㄋㄟ」唱、最後唱歌詞並錄音。</li>
+    </ol>
+    <p class="count">全程用小聲說話的音量；喉嚨緊、癢、痛就停。第一週可以只練前兩項。</p>
     <h2 style="margin-top:14px">男生唱女聲歌（偽音）要點</h2>
     <ul>
       <li><b>先找到偽音</b>：用「嗚 u」或嘆氣式「哈～」從高往下滑（暖聲 1），聲音輕、有點氣聲是正常的。</li>
@@ -539,7 +547,7 @@ function initAudio(){
   applyVol();
 }
 function applyVol(){if(vBus)vBus.gain.value=0.9*(+$('vol').value/100);}
-const KV={a:'あかさたなはまやらわがざだばぱぁゃアカサタナハマヤラワガザダバパァャ',i:'いきしちにひみりぎじぢびぴぃイキシチニヒミリギジヂビピィ',u:'うくすつぬふむゆるぐずづぶぷぅゅっウクスツヌフムユルグズヅブプゥュッヴ',e:'えけせてねへめれげぜでべぺぇエケセテネヘメレゲゼデベペェ',o:'おこそとのほもよろをごぞどぼぽぉょオコソトノホモヨロヲゴゾドボポォョ',n:'んン'};
+const KV={a:'あかさたなはまやらわがざだばぱぁゃアカサタナハマヤラワガザダバパァャㄚ',i:'いきしちにひみりぎじぢびぴぃイキシチニヒミリギジヂビピィㄧ',u:'うくすつぬふむゆるぐずづぶぷぅゅっウクスツヌフムユルグズヅブプゥュッヴㄨ嗚嘟',e:'えけせてねへめれげぜでべぺぇエケセテネヘメレゲゼデベペェㄟ嘿',o:'おこそとのほもよろをごぞどぼぽぉょオコソトノホモヨロヲゴゾドボポォョ',n:'んン嗯'};
 const FORM={a:[800,1200],i:[300,2300],u:[350,800],e:[450,1900],o:[500,900],n:[300,1000]};
 function vowelOf(s,prev){if(!s)return prev||'a';let v=null;for(const ch of s){if(ch==='ー'){v=v||prev;continue;}for(const k in KV)if(KV[k].includes(ch))v=k;if(/[aiueo]/i.test(ch))v=ch.toLowerCase();}return v||prev||'a';}
 const hz=m=>440*Math.pow(2,(m-69)/12);

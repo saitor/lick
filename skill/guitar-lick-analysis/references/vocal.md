@@ -8,7 +8,7 @@ python -X utf8 vocal2lib.py "<GP根目錄>" -o "<scratchpad>/vocal_lib" --auto "
 cp "<scratchpad>/vocal_lib/vocal_bundle.html" "<人聲離線版>"     # 離線版
 python -X utf8 vocal2lib.py dump "<song.gp5>"      # 檢查某首的人聲軌 / 歌詞對齊
 ```
-預期輸出：不帶 `--auto` 時 `37 songs (17 with lyrics, 3 male), 1349 phrases, 4 warmups, 0 errors` (約 1.3 MB；掃描要 3~5 分鐘)；帶 `--auto` 見下方自動扒譜。只改 vocal_player.html 時不用重掃：把舊 bundle 裡的 `window.VOCAL_LIB=…;` 換進新 player 的 `/*VOCAL_LIB*/` 即可。
+預期輸出：不帶 `--auto` 時 `37 songs (17 with lyrics, 3 male), 1349 phrases, 8 warmups, 0 errors` (約 1.3 MB；掃描要 3~5 分鐘)；帶 `--auto` 見下方自動扒譜。只改 vocal_player.html 時不用重掃：把舊 bundle 裡的 `window.VOCAL_LIB=…;` 換進新 player 的 `/*VOCAL_LIB*/` 即可。
 - **資料來源**：每首歌資料夾裡的完整 .gp5 (不是 Lick练习)，.gp5 沒有人聲軌才找 .gp (GP7：音符用 gp_reader，歌詞 `<Lyrics><Line><Text>` + `<Offset>`、變速 MasterTrack Tempo automation 直接讀 gpif)。人聲軌 = 軌名符合 `vocal|voice|voive|vox|主旋律|曲调|^旋律$` 且不含 backup/chorus/harmon/bass/guitar/staff 2 的第一軌。
 - **沒收錄的歌 (2026-11-27 檢查，84 個資料夾)**：47 首的 GP 只有吉他 / 貝斯 / 鼓等樂器軌、沒有人聲旋律 (例 KiLLKiSS、春日影、迷星叫、前前前世、Girls Band Cry 全部、孤獨搖滾的 ReRe / 不會唱情歌 / 分身…)，抽不出來；另外 若能化作星座滑棒片段 (人聲只有幾個音)。要收這些歌需要從原曲 / 伴奏 mp3 自動扒人聲旋律 (尚未做)。
 - **變速**：GP5 mix table / GP7 automation 的變速做成 tempo map；每句記 `bpm` (這句的原速) 和 `sec` (這句開頭在 GP 時間的秒數)，歌的 `tempo` = 佔最多拍的速度。播放器一拍秒數 = 60 / (這句原速 × 使用者速度 / 歌曲速度)。
