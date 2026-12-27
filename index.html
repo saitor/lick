@@ -96,7 +96,7 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .selbar #selInfo{flex-basis:100%}
 #tab.selon{touch-action:none}
 .hwp{padding:8px}
-#hw{display:block;width:100%;height:clamp(230px,44vw,400px);border-radius:8px;background:#121822;touch-action:pan-y}
+#hw{display:block;width:100%;height:clamp(270px,50vw,430px);border-radius:8px;background:#121822;touch-action:pan-y}
 .hwtip{margin:6px 4px 0;font-size:.8rem;color:var(--muted)}
 .tm .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .tm select{max-width:260px}
@@ -190,7 +190,7 @@ details.help b{color:var(--fg)}
 
   <section class="panel hwp" id="hwPanel">
     <canvas id="hw" aria-label="音樂遊戲畫面：音符沿著弦落下，碰到判定線時彈"></canvas>
-    <p class="hwtip">音符落到發光的判定線時彈。左邊是低音弦、右邊是高音弦，方塊上的數字是格數（h 搥弦、p 勾弦、/ 滑音、b 推弦）。</p>
+    <p class="hwtip">吉他琴頸橫放：細弦在上、粗弦在下，下面是格數。音符從遠方飛過來，落到發光的指板上「那條弦 × 那一格」時彈；快到時指板上會先出現虛線框。方塊上是格數（h 搥弦、p 勾弦、/ 滑音、b 推弦）。</p>
   </section>
 
   <section class="panel">
@@ -1140,7 +1140,7 @@ function errMark(beat){const e=ERR_FOCUS,r=ERR_ROW;if(!e||!r||!layer||beat<r.fro
    每條弦一個軌道 (左 = 低音弦)，音符方塊依拍子落下，碰到判定線的那一刻就是要彈的時間。
    跟播放 / 測驗共用節拍時鐘：render(b, real) 的 real = 實際拍點 (預備拍時比起點小，音符會先落下來)。
    畫面上看得到的時間固定約 2.6 秒 (慢速時方塊不會擠在一起)。播放 / 測驗範圍以外的音變暗。 */
-const HW={cv:$('hw'),real:0};
+const HW={cv:$('hw'),real:0,lo:null,hi:null,tlo:0,thi:5};
 const HWC=['#ff5d73','#ffc23d','#3fc1ff','#ff7ad9','#4fd88a','#b48cff','#f2e05a','#5ee0d0'];
 function hwOn(){return $('hwOn').checked;}
 function hwRange(){const S=state;if(S&&!S.single)return [S.from,S.to];if(TM.run)return [TM.run.A,TM.run.B];return SEL?[SEL.a,SEL.b]:[0,TOTAL];}
@@ -1150,64 +1150,68 @@ function hwDraw(beat){HW.real=beat;
   const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dpr=window.devicePixelRatio||1;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-  const spb=60/+tempo.value,LOOK=Math.max(1.5,2.6/spb),N=NSTR;
-  const yb=H-34,yh=10,K=2.4,s1=1/(1+K),cx=W/2,hb=Math.min(W*0.45,H*1.25);
-  const SC=d=>1/(1+K*Math.max(d,-0.08)),Y=d=>yb-(yb-yh)*(1-SC(d))/(1-s1),X=(u,d)=>cx+u*hb*SC(d);
-  const laneU=s=>-1+(2*(N-s)+1)/N;   // 第 s 弦的軌道中心 (-1 ~ 1)
-  // 跑道
-  const d0=-0.08,bgG=g.createLinearGradient(0,yh,0,yb);bgG.addColorStop(0,'#2a1d16');bgG.addColorStop(1,'#4a3224');   // 指板 (木頭色)
-  g.fillStyle=bgG;g.beginPath();g.moveTo(X(-1,1),Y(1));g.lineTo(X(1,1),Y(1));g.lineTo(X(1,d0),Y(d0));g.lineTo(X(-1,d0),Y(d0));g.closePath();g.fill();
-  [-1,1].forEach(u=>{g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2;g.beginPath();g.moveTo(X(u,1),Y(1));g.lineTo(X(u,d0),Y(d0));g.stroke();});
-  // 拍線 / 小節線
-  MEAS.forEach((m,mi)=>{const u=unitOf(m);for(let b=m.start,k=0;b<m.start+m.len-1e-6;b+=u,k++){const d=(b-beat)/LOOK;if(d<d0||d>1)continue;
-    const bar=k===0;g.strokeStyle=bar?'rgba(225,230,238,.75)':'rgba(225,230,238,.22)';g.lineWidth=bar?3*SC(d):1.2*SC(d);   // 拍線畫成琴格
-    g.beginPath();g.moveTo(X(-1,d),Y(d));g.lineTo(X(1,d),Y(d));g.stroke();
-    if(bar&&d>0.02){g.fillStyle='rgba(255,255,255,.6)';g.font=`${Math.max(9,13*SC(d))}px system-ui,sans-serif`;g.textAlign='right';g.fillText('M'+(mi+1),X(-1,d)-6,Y(d)+4);}}});
-  // 六條弦：跟真的吉他一樣由細到粗 (1～3 弦銀色、4～6 弦纏弦是銅色)，方塊就落在弦上
-  for(let s=1;s<=N;s++){const u=laneU(s),w=1.3+(s-1)*0.65,c=HWC[(s-1)%HWC.length],wound=s>=4;
-    const xa=X(u,1),ya=Y(1),xb=X(u,d0),yb2=Y(d0),wa=w*SC(1)/2,wb=w*SC(d0)/2;
-    g.save();g.shadowColor=c;g.shadowBlur=6;g.fillStyle=wound?'#d9a86a':'#e6ebf2';
-    g.beginPath();g.moveTo(xa-wa,ya);g.lineTo(xa+wa,ya);g.lineTo(xb+wb,yb2);g.lineTo(xb-wb,yb2);g.closePath();g.fill();g.restore();}
-  // 判定線
-  g.save();g.shadowColor='#c77dff';g.shadowBlur=14;g.strokeStyle='#e2b6ff';g.lineWidth=4;
-  g.beginPath();g.moveTo(X(-1.03,0),yb);g.lineTo(X(1.03,0),yb);g.stroke();g.restore();
-  const [ra,rb]=hwRange(),lw=2*hb/N;
-  for(let s=1;s<=N;s++){const x=X(laneU(s),0),c=HWC[(s-1)%HWC.length];g.strokeStyle=c;g.lineWidth=2.5;g.globalAlpha=0.8;g.beginPath();g.ellipse(x,yb,lw*0.28,11,0,0,Math.PI*2);g.stroke();g.globalAlpha=1;}   // 每條弦在判定線上的目標圈
-  // 音符
-  const fx=[];
-  V.forEach(v=>{const col=v.dead?'#9aa3b2':HWC[(v.s-1)%HWC.length],u=laneU(v.s);
-    v.n.forEach((n,i)=>{if(n.tr||n.out)return;
-      const nx=v.n.slice(i+1).find(q=>!q.tr&&!q.out),end=nx?nx.t:v.end;
-      if(end<beat-0.3*LOOK||n.t>beat+LOOK)return;
-      const inR=n.t>=ra-1e-6&&n.t<rb-1e-6,al=inR?1:0.22,grace=n.k==='grace';
-      // 長音的尾巴
-      if(!v.dead&&end-n.t>0.45){const a=Math.max(0,(n.t-beat)/LOOK),b=Math.min(1,(end-beat)/LOOK);
-        if(b>a){const w=lw*0.16;g.globalAlpha=0.45*al;g.fillStyle=col;g.beginPath();
-          g.moveTo(X(u,a)-w*SC(a),Y(a));g.lineTo(X(u,b)-w*SC(b),Y(b));g.lineTo(X(u,b)+w*SC(b),Y(b));g.lineTo(X(u,a)+w*SC(a),Y(a));g.closePath();g.fill();
-          if(v.vib!=null&&n.t<=v.vib+1e-6){g.strokeStyle='#fff';g.lineWidth=1.2;g.beginPath();for(let k=0;k<=16;k++){const dd=a+(b-a)*k/16;g.lineTo(X(u,dd)+(k%2?3:-3)*SC(dd),Y(dd));}g.stroke();}}}
-      const d=(n.t-beat)/LOOK;
-      if(d<0){if(inR&&beat-n.t<0.22)fx.push({u,col,k:(beat-n.t)/0.22});return;}
-      const s=SC(d),bw=lw*(grace?0.5:0.8)*s,bh=Math.max(5,(grace?14:24)*s),x=X(u,d),y=Y(d);
-      g.globalAlpha=al;g.fillStyle=col;g.save();if(d<0.08&&inR){g.shadowColor=col;g.shadowBlur=16;}
-      rrect(g,x-bw/2,y-bh/2,bw,bh,6*s);g.fill();g.restore();
-      g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.5*s;rrect(g,x-bw/2,y-bh/2,bw,bh,6*s);g.stroke();
-      if(s>0.3){g.fillStyle='#10141c';g.font=`700 ${Math.round((grace?11:16)*s)}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
-        g.fillText(v.dead?'x':v.harm?`<${n.f}>`:String(n.f),x,y+1);
-        const tag=n.bp||n.k==='bend'?'b':{hammer:'h',pull:'p',slide:'/',tap:'T'}[n.k];
-        if(tag){g.fillStyle='#fff';g.font=`700 ${Math.round(12*s)}px system-ui,sans-serif`;g.fillText(tag,x+bw/2+7*s,y-bh/2);}
-        g.textBaseline='alphabetic';}
-      g.globalAlpha=1;});});
-  // 彈到的瞬間：判定線上亮一下
-  fx.forEach(f=>{const x=X(f.u,0),r=lw*0.55*(1+f.k*0.6);g.globalAlpha=1-f.k;
-    const gr=g.createRadialGradient(x,yb,0,x,yb,r);gr.addColorStop(0,'#fff');gr.addColorStop(0.35,f.col);gr.addColorStop(1,'rgba(0,0,0,0)');
-    g.fillStyle=gr;g.beginPath();g.ellipse(x,yb,r,r*0.45,0,0,Math.PI*2);g.fill();g.globalAlpha=1;});
-  // 弦名
-  g.font='600 12px system-ui,sans-serif';g.textAlign='center';
-  for(let s=1;s<=N;s++){const x=X(laneU(s),0),tx2=`${s} ${nm(TUNE[s-1])}`,tw=g.measureText(tx2).width+10;g.fillStyle='rgba(18,24,34,.9)';rrect(g,x-tw/2,H-21,tw,18,9);g.fill();g.fillStyle=HWC[(s-1)%HWC.length];g.fillText(tx2,x,H-7);}
+  const spb=60/+tempo.value,LOOK=Math.max(1.5,2.6/spb),N=NSTR,[ra,rb]=hwRange();
+  // 琴頸橫放：細弦 (1 弦) 在上、粗弦在下，下面是格數；音符從遠方 (畫面中上方) 飛過來，落到「弦 × 格」的位置時彈
+  const fl=46,fr=W-10,yT=H*0.47,yB=H-26,sg=(yB-yT)/N,ys=s=>yT+sg*(s-0.5);
+  const VX=W/2,VY=H*0.03,K=3,SC=d=>1/(1+K*Math.max(d,0)),PJ=(x,y,d)=>{const s=SC(d);return [VX+(x-VX)*s,VY+(y-VY)*s];};
+  // 顯示哪幾格：跟著接下來要彈的音，平滑移動
+  let mn=99,mx=-1;V.forEach(v=>v.n.forEach((n,i)=>{if(n.tr||n.out||n.t<beat-0.3||n.t>beat+LOOK||n.t<ra-1e-6||n.t>=rb-1e-6)return;mn=Math.min(mn,n.f);mx=Math.max(mx,n.f);}));
+  if(mx<0){if(HW.lo==null){mn=0;mx=5;}else{mn=HW.tlo+1;mx=HW.thi-1;}}
+  let tlo=Math.max(0,mn-1),thi=mx+1;while(thi-tlo<6){if(tlo>0&&(thi-tlo)%2)tlo--;else thi++;}
+  HW.tlo=tlo;HW.thi=thi;const live=(state&&!state.single)||TM.run;
+  if(HW.lo==null||!live){HW.lo=tlo;HW.hi=thi;}else{HW.lo+=(tlo-HW.lo)*0.06;HW.hi+=(thi-HW.hi)*0.06;}
+  const lo=HW.lo,hi=HW.hi,fw=(fr-fl)/(hi-lo+1),fx=f=>fl+(f-lo+0.5)*fw;
+  // 隧道：每一拍是一個往後退的框 (小節線較亮)，越遠越小
+  const frame=(d,c,w)=>{const a=PJ(fl,yT,d),b=PJ(fr,yB,d);g.strokeStyle=c;g.lineWidth=w;g.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);};
+  g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=1;
+  [[fl,yT],[fr,yT],[fl,yB],[fr,yB]].forEach(([x,y])=>{const f=PJ(x,y,1);g.beginPath();g.moveTo(x,y);g.lineTo(f[0],f[1]);g.stroke();});
+  MEAS.forEach((m,mi)=>{const u=unitOf(m);for(let bb=m.start,k=0;bb<m.start+m.len-1e-6;bb+=u,k++){const d=(bb-beat)/LOOK;if(d<=0.01||d>1)continue;
+    frame(d,k===0?'rgba(230,200,255,.45)':'rgba(255,255,255,.12)',k===0?2*SC(d):1);
+    if(k===0){const a=PJ(fl,yT,d);g.fillStyle='rgba(255,255,255,.6)';g.font=`${Math.max(9,12*SC(d))}px system-ui,sans-serif`;g.textAlign='right';g.fillText('M'+(mi+1),a[0]-4,a[1]+10*SC(d));}}});
+  // 指板
+  const wood=g.createLinearGradient(0,yT,0,yB);wood.addColorStop(0,'#4a3224');wood.addColorStop(1,'#2e1f17');
+  g.fillStyle=wood;g.fillRect(fl,yT,fr-fl,yB-yT);
+  g.save();g.beginPath();g.rect(fl,yT-2,fr-fl,yB-yT+26);g.clip();
+  [3,5,7,9,15,17,19,21].forEach(f=>{g.fillStyle='rgba(235,225,210,.25)';g.beginPath();g.arc(fx(f),(yT+yB)/2,Math.min(6,sg*0.25),0,Math.PI*2);g.fill();});
+  [12,24].forEach(f=>{g.fillStyle='rgba(235,225,210,.25)';[yT+sg*1.5,yB-sg*1.5].forEach(y=>{g.beginPath();g.arc(fx(f),y,Math.min(6,sg*0.25),0,Math.PI*2);g.fill();});});
+  for(let k=Math.ceil(lo);k<=Math.floor(hi)+1;k++){const x=fl+(k-lo)*fw;g.fillStyle=k===1?'#e8dcc0':'#b9c0ca';g.fillRect(x-(k===1?3:1),yT,k===1?6:2,yB-yT);}
+  g.font='700 13px system-ui,sans-serif';g.textAlign='center';
+  for(let f=Math.max(0,Math.ceil(lo-0.5));f<=Math.floor(hi+0.5);f++){g.fillStyle='#ffcf70';g.fillText(String(f),fx(f),yB+18);}
+  g.restore();
+  // 六條弦 (細弦在上；1～3 弦銀色、4～6 弦纏弦銅色)
+  for(let s=1;s<=N;s++){const y=ys(s),w=1.2+(s-1)*0.6;g.save();g.shadowColor=HWC[(s-1)%HWC.length];g.shadowBlur=6;g.fillStyle=s>=4?'#d9a86a':'#e6ebf2';g.fillRect(fl,y-w/2,fr-fl,w);g.restore();
+    const lb=`${s} ${nm(TUNE[s-1])}`;g.font='600 11px system-ui,sans-serif';g.fillStyle='rgba(18,24,34,.92)';rrect(g,3,y-9,fl-7,18,9);g.fill();g.fillStyle=HWC[(s-1)%HWC.length];g.textAlign='center';g.fillText(lb,(fl-4)/2+1,y+4);}
+  // 音符：遠的先畫
+  const items=[];
+  V.forEach(v=>{const col=v.dead?'#9aa3b2':HWC[(v.s-1)%HWC.length];
+    v.n.forEach((n,i)=>{if(n.tr||n.out)return;const nx=v.n.slice(i+1).find(q=>!q.tr&&!q.out),end=nx?nx.t:v.end;
+      if(end<beat-0.3||n.t>beat+LOOK)return;items.push({v,n,col,end,d:(n.t-beat)/LOOK,inR:n.t>=ra-1e-6&&n.t<rb-1e-6});});});
+  items.sort((a,b)=>b.d-a.d);
+  items.forEach(({v,n,col,end,d,inR})=>{const X0=fx(n.f),Y0=ys(v.s),al=inR?1:0.2,grace=n.k==='grace';
+    g.globalAlpha=al;
+    // 長音：從現在的位置拖一條尾巴往遠方
+    if(!v.dead&&end-n.t>0.45){const da=Math.max(0,d),db=Math.min(1,(end-beat)/LOOK);if(db>da){const p=PJ(X0,Y0,da),q=PJ(X0,Y0,db);
+      g.strokeStyle=col;g.globalAlpha=0.45*al;g.lineWidth=Math.max(2,sg*0.28*SC(da));g.lineCap='round';g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();g.globalAlpha=al;}}
+    if(d<0){   // 已經到了：彈下去的瞬間閃一下、長音按住時目標格保持發亮
+      if(inR&&beat-n.t<0.25){const k=(beat-n.t)/0.25,r=fw*0.55*(1+k*0.5);g.globalAlpha=1-k;const gr=g.createRadialGradient(X0,Y0,0,X0,Y0,r);gr.addColorStop(0,'#fff');gr.addColorStop(0.4,col);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.ellipse(X0,Y0,r,r*0.6,0,0,Math.PI*2);g.fill();}
+      if(inR&&beat<end&&!v.dead){g.globalAlpha=0.55;g.strokeStyle=col;g.lineWidth=3;rrect(g,X0-fw*0.33,Y0-sg*0.4,fw*0.66,sg*0.8,6);g.stroke();}
+      g.globalAlpha=1;return;}
+    // 快到了：在指板上「弦 × 格」的位置先畫一個框，提示手指要去哪
+    if(inR&&d<0.4){g.globalAlpha=(1-d/0.4)*0.8;g.strokeStyle=col;g.lineWidth=2;g.setLineDash([4,3]);rrect(g,X0-fw*0.33,Y0-sg*0.4,fw*0.66,sg*0.8,6);g.stroke();g.setLineDash([]);g.globalAlpha=al;}
+    const s=SC(d),[x,y]=PJ(X0,Y0,d),bw=fw*(grace?0.4:0.62)*s,bh=Math.max(5,sg*(grace?0.55:0.8)*s);
+    g.save();if(d<0.06&&inR){g.shadowColor=col;g.shadowBlur=18;}g.fillStyle=col;rrect(g,x-bw/2,y-bh/2,bw,bh,6*s);g.fill();g.restore();
+    g.globalAlpha=al;g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.5*s;rrect(g,x-bw/2,y-bh/2,bw,bh,6*s);g.stroke();
+    if(s>0.3){g.fillStyle='#10141c';g.font=`700 ${Math.round(Math.min(bh*0.75,(grace?11:16)*s+2))}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+      g.fillText(v.dead?'x':v.harm?`<${n.f}>`:String(n.f),x,y+1);
+      const tag=n.bp||n.k==='bend'?'b':{hammer:'h',pull:'p',slide:'/',tap:'T'}[n.k];
+      if(tag){g.fillStyle='#fff';g.font=`700 ${Math.round(12*s)}px system-ui,sans-serif`;g.fillText(tag,x+bw/2+6*s,y-bh/2);}
+      g.textBaseline='alphabetic';}
+    g.globalAlpha=1;});
+  // 現在的位置 = 指板外框發光
+  g.save();g.shadowColor='#c77dff';g.shadowBlur=12;g.strokeStyle='#e2b6ff';g.lineWidth=2.5;g.strokeRect(fl,yT,fr-fl,yB-yT);g.restore();
   // 預備拍倒數
-  const run=(state&&!state.single)||TM.run;
-  if(run&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
-    if(k<=8){g.fillStyle='rgba(255,255,255,.45)';g.font=`800 ${Math.round(H*0.22)}px system-ui,sans-serif`;g.textAlign='center';g.fillText(String(k),cx,H*0.42);}}
+  if(live&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
+    if(k<=8){g.fillStyle='rgba(255,255,255,.45)';g.font=`800 ${Math.round(H*0.2)}px system-ui,sans-serif`;g.textAlign='center';g.fillText(String(k),VX,H*0.36);}}
   g.textAlign='start';
 }
 {const _r1=render;render=function(b,real){_r1(b);hwDraw(real==null?b:real);};}
