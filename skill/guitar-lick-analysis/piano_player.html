@@ -82,6 +82,7 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .selbar{margin-bottom:10px;gap:8px 10px}
 .selbar #selInfo{flex-basis:100%}
 #score.selon{touch-action:none}
+#hw{display:block;width:100%;height:clamp(190px,30vw,320px);background:#121822;border-radius:8px 8px 0 0}
 .tm .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .tm select{max-width:260px}
 .meter{width:140px;height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:inline-block;vertical-align:middle}
@@ -146,6 +147,7 @@ details.help b{color:var(--fg)}
       <label><input type="checkbox" id="click" checked> 節拍器</label>
       <label>音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
       <label><input type="checkbox" id="countin" checked> 預備拍</label>
+      <label><input type="checkbox" id="hwOn" checked> 🎮 遊戲畫面</label>
     </div>
     <div class="controls" style="margin-top:10px">
       <label>八度 <select id="oct">
@@ -177,7 +179,7 @@ details.help b{color:var(--fg)}
 
   <section class="panel">
     <div class="now"><span class="pos" id="pos"></span><span class="cnt" id="count"></span><span class="what" id="what"></span></div>
-    <div class="scroll" id="kbwrap"><svg id="kb" style="width:100%;display:block" role="img" aria-label="鍵盤動畫"></svg></div>
+    <div class="scroll" id="kbwrap"><canvas id="hw" aria-label="音樂遊戲畫面：音符往下落到琴鍵上，碰到琴鍵時彈"></canvas><svg id="kb" style="width:100%;display:block" role="img" aria-label="鍵盤動畫"></svg></div>
     <p class="empty" id="noNotes" hidden>這段在吉他上是悶音／刷弦的節奏練習，沒有音高，鋼琴版沒有可以彈的音。請選別的 Lick。</p>
     <div class="legend">
       <span><i style="background:var(--accent)"></i>彈下去</span>
@@ -373,7 +375,7 @@ function drawKeys(){
   kW=el('g',{},kb);
   for(let m=KLO;m<=KHI;m++)if(KX[m]&&KX[m].b){const k=KX[m];el('rect',{x:k.x,y:1,width:k.w,height:k.h,rx:2,fill:'var(--kb)'},kb);}
   kB=el('g',{},kb);kTop=el('g',{},kb);
-  drawHeld();
+  drawHeld();$('hw').style.minWidth=kb.style.minWidth;
 }
 function keyMark(n,mode){  // mode: on / next / err
   const k=KX[n.m];if(!k)return;const L2=k.b?kB:kW;
@@ -725,7 +727,7 @@ function play(from,to,loop,single){if(!single)ERR_FOCUS=null;
     if(now>=S.schedL&&S.schedL>S.playL)S.playL=S.schedL;
     if(!S.loop&&now>S.playL+S.len+0.15){render(from);$('play').textContent='▶ 播放';state=null;return;}
     nodes=nodes.filter(n=>n.end>now-0.5);
-    render(now<S.playL?from-0.001:from+(now-S.playL)/spb);raf=requestAnimationFrame(tick);
+    render(now<S.playL?from-0.001:from+(now-S.playL)/spb,from+(now-S.playL)/spb);raf=requestAnimationFrame(tick);
   };
   raf=requestAnimationFrame(tick);
 }
@@ -991,7 +993,8 @@ function tmStart(kind,cont){
       if(R.demo)P.forEach(n=>{if(inRange(n,R.A,R.B))schedNote(n,b=>S+(b-R.A)*R.spb);});
       R.sched=j;}
     const S=R.T0+Math.max(0,k)*per,pos=now-S;
-    if(now<R.T0)render(R.A-0.001);else if(pos<R.len)render(R.A+pos/R.spb);
+    const real=now<R.T0?R.A-(R.T0-now)/R.spb:pos<R.len?R.A+pos/R.spb:R.A+(pos-per)/R.spb;   // 休息小節 = 下一次的預備拍：音符先落下來
+    if(now<R.T0)render(R.A-0.001,real);else if(pos<R.len)render(R.A+pos/R.spb);else hwDraw(real);
     const stp=R.beats?`第 ${R.si+1} / ${R.beats.length} 拍（${beatLabel(R.A)}）· `:'';
     $('tmPhase').textContent=stp+(now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次');
     if(now>R.T0+R.next*per+R.len+0.6){tmJudge(R.next);R.next++;}
@@ -1053,6 +1056,53 @@ function errShow(e,mine){
   raf=requestAnimationFrame(tick);
 }
 $('tmErrs').addEventListener('click',ev=>{const bt=ev.target.closest('button[data-e]');if(!bt)return;const er=(TM.lastErrs||[])[+bt.dataset.e];if(er)errShow(er,!!bt.dataset.mine);});
+
+/* ================= 🎮 音樂遊戲畫面 (音符落到琴鍵上) =================
+   鍵盤上方的長條 = 要按的鍵，長度 = 按住多久；長條底部碰到琴鍵的那一刻就按下去。跟鍵盤一起左右捲動。
+   跟播放 / 測驗共用節拍時鐘：render(b, real) 的 real = 實際拍點 (預備拍時音符先落下來)。看得到約 2.6 秒。 */
+const HW={cv:$('hw'),real:0};
+function hwOn(){return $('hwOn').checked;}
+function hwRange(){const S=state;if(S&&!S.single)return [S.from,S.to];if(TM.run)return [TM.run.A,TM.run.B];return SEL?[SEL.a,SEL.b]:[0,TOTAL];}
+function rrect(g,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function hwDraw(beat){HW.real=beat;
+  const cv=HW.cv;if(!cv||!L||!hwOn())return;
+  const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dpr=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const spb=60/+tempo.value,LOOK=Math.max(1.5,2.6/spb),kx=W/1000,yb=H-3,Y=b=>yb-(b-beat)/LOOK*(H-10);
+  // 琴鍵分隔 (C、F 前面較亮)、黑鍵的位置較暗
+  for(let m=KLO;m<=KHI;m++){const k=KX[m];if(!k)continue;
+    if(k.b){g.fillStyle='rgba(0,0,0,.28)';g.fillRect(k.x*kx,0,k.w*kx,yb);}
+    else{g.fillStyle=m%12===0||m%12===5?'rgba(255,255,255,.16)':'rgba(255,255,255,.05)';g.fillRect(k.x*kx,0,1,yb);}}
+  // 拍線 / 小節線
+  const vis=$('kbwrap'),vx=vis.scrollLeft+4;
+  MEAS.forEach((m,mi)=>{const u=unitOf(m);for(let b=m.start,k=0;b<m.start+m.len-1e-6;b+=u,k++){const y=Y(b);if(y<0||y>yb)continue;
+    g.fillStyle=k===0?'rgba(255,255,255,.45)':'rgba(255,255,255,.12)';g.fillRect(0,y,W,k===0?2:1);
+    if(k===0){g.fillStyle='rgba(255,255,255,.6)';g.font='11px system-ui,sans-serif';g.fillText('M'+(mi+1),vx,y-3);}}});
+  const [ra,rb]=hwRange(),lab=$('keyLab').value==='nm';
+  P.forEach(n=>{if(n.e<beat-0.05||n.t>beat+LOOK)return;const k=KX[n.m];if(!k)return;
+    const t0=n.g&&n.tgt?n.tgt.t:n.t,inR=t0>=ra-1e-6&&t0<rb-1e-6,on=inR&&n.t<=beat&&beat<n.e;
+    const x=k.x*kx+1.5,w=k.w*kx-3,yTop=Math.max(0,Y(n.e)),yBot=Math.min(yb,Y(n.t));if(yBot-yTop<1)return;
+    const col=n.g?'#b48cff':k.b?'#e0772a':'#ffb14a';
+    g.globalAlpha=inR?1:0.22;g.save();if(on){g.shadowColor=col;g.shadowBlur=16;}
+    g.fillStyle=on?'#fff3c4':col;rrect(g,x+(n.g?w*0.2:0),yTop,w*(n.g?0.6:1),yBot-yTop,4);g.fill();g.restore();
+    g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=1;rrect(g,x+(n.g?w*0.2:0),yTop,w*(n.g?0.6:1),yBot-yTop,4);g.stroke();
+    const s=lab?nm(n.m):(n.fg?String(n.fg):'');
+    if(s&&yBot-yTop>13&&w>9){g.fillStyle='#1a1206';g.font=`700 ${Math.min(13,w*0.6)}px system-ui,sans-serif`;g.textAlign='center';g.fillText(s,x+w/2,yBot-4);g.textAlign='start';}
+    g.globalAlpha=1;});
+  // 判定線 = 琴鍵的頂端
+  g.save();g.shadowColor='#c77dff';g.shadowBlur=10;g.fillStyle='#e2b6ff';g.fillRect(0,yb-2,W,3);g.restore();
+  // 預備拍倒數
+  const run=(state&&!state.single)||TM.run;
+  if(run&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
+    if(k<=8){g.fillStyle='rgba(255,255,255,.45)';g.font=`800 ${Math.round(H*0.3)}px system-ui,sans-serif`;g.textAlign='center';g.fillText(String(k),vis.scrollLeft+vis.clientWidth/2,H*0.45);g.textAlign='start';}}
+}
+{const _r1=render;render=function(b,real){_r1(b);hwDraw(real==null?b:real);};}
+function hwShow(){const on=hwOn();$('hw').hidden=!on;try{localStorage.setItem('pianoHw',on?'1':'0');}catch(_){}if(on)hwDraw(HW.real);}
+try{if(localStorage.getItem('pianoHw')==='0')$('hwOn').checked=false;}catch(_){}
+$('hwOn').onchange=hwShow;hwShow();
+window.addEventListener('resize',()=>hwDraw(HW.real));$('kbwrap').addEventListener('scroll',()=>{if(!state&&!TM.run)hwDraw(HW.real);});
+$('keyLab').addEventListener('change',()=>hwDraw(HW.real));
 /* ---- 延遲校正：節拍器 ♩90 響 12 下，第 5~12 下跟著彈 (喇叭 + 麥克風時保持安靜) ---- */
 function tmCalibrate(){
   if(!ready()){needConnect();return;}

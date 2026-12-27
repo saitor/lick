@@ -79,6 +79,9 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .selbar{margin-bottom:10px;gap:8px 10px}
 .selbar #selInfo{flex-basis:100%}
 #tab.selon{touch-action:none}
+.hwp{padding:8px}
+#hw{display:block;width:100%;height:clamp(230px,44vw,400px);border-radius:8px;background:#121822;touch-action:pan-y}
+.hwtip{margin:6px 4px 0;font-size:.8rem;color:var(--muted)}
 .tm .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .tm select{max-width:260px}
 .meter{width:140px;height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:inline-block;vertical-align:middle}
@@ -143,6 +146,7 @@ details.help b{color:var(--fg)}
       <label><input type="checkbox" id="click" checked> 節拍器</label>
       <label>音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
       <label><input type="checkbox" id="countin" checked> 預備拍</label>
+      <label><input type="checkbox" id="hwOn" checked> 🎮 遊戲畫面</label>
     </div>
     <div class="controls" id="audRow" hidden style="margin-top:10px">
       <label>一起播 <select id="audSrc"><option value="off">不播 mp3</option><option value="orig">原曲</option><option value="gtr">無吉他伴奏</option></select></label>
@@ -167,6 +171,11 @@ details.help b{color:var(--fg)}
   </section>
 
 
+
+  <section class="panel hwp" id="hwPanel">
+    <canvas id="hw" aria-label="音樂遊戲畫面：音符沿著弦落下，碰到判定線時彈"></canvas>
+    <p class="hwtip">音符落到發光的判定線時彈。左邊是低音弦、右邊是高音弦，方塊上的數字是格數（h 搥弦、p 勾弦、/ 滑音、b 推弦）。</p>
+  </section>
 
   <section class="panel">
     <div class="now"><span class="pos" id="pos"></span><span class="cnt" id="count"></span><span class="what" id="what"></span></div>
@@ -800,7 +809,7 @@ function play(from,to,loop,single){if(!single)ERR_FOCUS=null;
     if(now>=S.schedL&&S.schedL>S.playL)S.playL=S.schedL;
     if(!S.loop&&now>S.playL+S.len+0.15){render(from);$('play').textContent='▶ 播放';state=null;return;}
     nodes=nodes.filter(n=>n.end>now-0.5);
-    render(now<S.playL?from-0.001:from+(now-S.playL)/spb);raf=requestAnimationFrame(tick);
+    render(now<S.playL?from-0.001:from+(now-S.playL)/spb,from+(now-S.playL)/spb);raf=requestAnimationFrame(tick);
   };
   raf=requestAnimationFrame(tick);
 }
@@ -1061,7 +1070,8 @@ function tmStart(kind,cont){
       if(R.demo)V.forEach(v=>{if(inRange(v,R.A,R.B))schedVoice(v,b=>S+(b-R.A)*R.spb,R.spb);});
       R.sched=j;}
     const S=R.T0+Math.max(0,k)*per,pos=now-S;
-    if(now<R.T0)render(R.A-0.001);else if(pos<R.len)render(R.A+pos/R.spb);
+    const real=now<R.T0?R.A-(R.T0-now)/R.spb:pos<R.len?R.A+pos/R.spb:R.A+(pos-per)/R.spb;   // 休息小節 = 下一次的預備拍：音符先落下來
+    if(now<R.T0)render(R.A-0.001,real);else if(pos<R.len)render(R.A+pos/R.spb);else hwDraw(real);
     const stp=R.beats?`第 ${R.si+1} / ${R.beats.length} 拍（${beatLabel(R.A)}）· `:'';
     $('tmPhase').textContent=stp+(now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次');
     if(now>R.T0+R.next*per+R.len+0.6){tmJudge(R.next);R.next++;}
@@ -1109,6 +1119,82 @@ function errMark(beat){const e=ERR_FOCUS,r=ERR_ROW;if(!e||!r||!layer||beat<r.fro
   V.forEach(v=>v.n.forEach((n,i)=>{if(n.tr||n.out)return;const t2=(i===0&&n.k==='grace'&&v.n[1])?v.n[1].t:n.t;
     if(Math.abs(n.t-e.beat)<0.04||Math.abs(t2-e.beat)<0.04)el('circle',{cx:posX(n.f),cy:sy(v.s),r:18,fill:'none',stroke:'var(--bad)','stroke-width':3,'stroke-dasharray':'5 3'},layer);}));}
 {const _r0=render;render=function(b){_r0(b);errMark(b);};}
+
+/* ================= 🎮 音樂遊戲畫面 (落下式音軌) =================
+   每條弦一個軌道 (左 = 低音弦)，音符方塊依拍子落下，碰到判定線的那一刻就是要彈的時間。
+   跟播放 / 測驗共用節拍時鐘：render(b, real) 的 real = 實際拍點 (預備拍時比起點小，音符會先落下來)。
+   畫面上看得到的時間固定約 2.6 秒 (慢速時方塊不會擠在一起)。播放 / 測驗範圍以外的音變暗。 */
+const HW={cv:$('hw'),real:0};
+const HWC=['#ff5d73','#ffc23d','#3fc1ff','#ff7ad9','#4fd88a','#b48cff','#f2e05a','#5ee0d0'];
+function hwOn(){return $('hwOn').checked;}
+function hwRange(){const S=state;if(S&&!S.single)return [S.from,S.to];if(TM.run)return [TM.run.A,TM.run.B];return SEL?[SEL.a,SEL.b]:[0,TOTAL];}
+function rrect(g,x,y,w,h,r){r=Math.min(r,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function hwDraw(beat){HW.real=beat;
+  const cv=HW.cv;if(!cv||!L||!hwOn())return;
+  const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dpr=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const spb=60/+tempo.value,LOOK=Math.max(1.5,2.6/spb),N=NSTR;
+  const yb=H-34,yh=10,K=2.4,s1=1/(1+K),cx=W/2,hb=Math.min(W*0.45,H*1.25);
+  const SC=d=>1/(1+K*Math.max(d,-0.08)),Y=d=>yb-(yb-yh)*(1-SC(d))/(1-s1),X=(u,d)=>cx+u*hb*SC(d);
+  const laneU=s=>-1+(2*(N-s)+1)/N;   // 第 s 弦的軌道中心 (-1 ~ 1)
+  // 跑道
+  const d0=-0.08,bgG=g.createLinearGradient(0,yh,0,yb);bgG.addColorStop(0,'rgba(60,70,110,.25)');bgG.addColorStop(1,'rgba(70,60,130,.55)');
+  g.fillStyle=bgG;g.beginPath();g.moveTo(X(-1,1),Y(1));g.lineTo(X(1,1),Y(1));g.lineTo(X(1,d0),Y(d0));g.lineTo(X(-1,d0),Y(d0));g.closePath();g.fill();
+  for(let i=0;i<=N;i++){const u=-1+2*i/N;g.strokeStyle=i===0||i===N?'rgba(255,255,255,.55)':'rgba(255,255,255,.14)';g.lineWidth=i===0||i===N?2:1;
+    g.beginPath();g.moveTo(X(u,1),Y(1));g.lineTo(X(u,d0),Y(d0));g.stroke();}
+  // 拍線 / 小節線
+  MEAS.forEach((m,mi)=>{const u=unitOf(m);for(let b=m.start,k=0;b<m.start+m.len-1e-6;b+=u,k++){const d=(b-beat)/LOOK;if(d<d0||d>1)continue;
+    const bar=k===0;g.strokeStyle=bar?'rgba(255,255,255,.5)':'rgba(255,255,255,.16)';g.lineWidth=bar?2*SC(d):1;
+    g.beginPath();g.moveTo(X(-1,d),Y(d));g.lineTo(X(1,d),Y(d));g.stroke();
+    if(bar&&d>0.02){g.fillStyle='rgba(255,255,255,.6)';g.font=`${Math.max(9,13*SC(d))}px system-ui,sans-serif`;g.textAlign='right';g.fillText('M'+(mi+1),X(-1,d)-6,Y(d)+4);}}});
+  // 判定線
+  g.save();g.shadowColor='#c77dff';g.shadowBlur=14;g.strokeStyle='#e2b6ff';g.lineWidth=4;
+  g.beginPath();g.moveTo(X(-1.03,0),yb);g.lineTo(X(1.03,0),yb);g.stroke();g.restore();
+  const [ra,rb]=hwRange(),lw=2*hb/N;
+  for(let s=1;s<=N;s++){const x=X(laneU(s),0),c=HWC[(s-1)%HWC.length];g.globalAlpha=0.35;g.strokeStyle=c;g.lineWidth=2;rrect(g,x-lw*0.4,yb-10,lw*0.8,20,7);g.stroke();g.globalAlpha=1;}   // 每條弦的目標框
+  // 音符
+  const fx=[];
+  V.forEach(v=>{const col=v.dead?'#9aa3b2':HWC[(v.s-1)%HWC.length],u=laneU(v.s);
+    v.n.forEach((n,i)=>{if(n.tr||n.out)return;
+      const nx=v.n.slice(i+1).find(q=>!q.tr&&!q.out),end=nx?nx.t:v.end;
+      if(end<beat-0.3*LOOK||n.t>beat+LOOK)return;
+      const inR=n.t>=ra-1e-6&&n.t<rb-1e-6,al=inR?1:0.22,grace=n.k==='grace';
+      // 長音的尾巴
+      if(!v.dead&&end-n.t>0.45){const a=Math.max(0,(n.t-beat)/LOOK),b=Math.min(1,(end-beat)/LOOK);
+        if(b>a){const w=lw*0.16;g.globalAlpha=0.45*al;g.fillStyle=col;g.beginPath();
+          g.moveTo(X(u,a)-w*SC(a),Y(a));g.lineTo(X(u,b)-w*SC(b),Y(b));g.lineTo(X(u,b)+w*SC(b),Y(b));g.lineTo(X(u,a)+w*SC(a),Y(a));g.closePath();g.fill();
+          if(v.vib!=null&&n.t<=v.vib+1e-6){g.strokeStyle='#fff';g.lineWidth=1.2;g.beginPath();for(let k=0;k<=16;k++){const dd=a+(b-a)*k/16;g.lineTo(X(u,dd)+(k%2?3:-3)*SC(dd),Y(dd));}g.stroke();}}}
+      const d=(n.t-beat)/LOOK;
+      if(d<0){if(inR&&beat-n.t<0.22)fx.push({u,col,k:(beat-n.t)/0.22});return;}
+      const s=SC(d),bw=lw*(grace?0.5:0.8)*s,bh=Math.max(5,(grace?14:24)*s),x=X(u,d),y=Y(d);
+      g.globalAlpha=al;g.fillStyle=col;g.save();if(d<0.08&&inR){g.shadowColor=col;g.shadowBlur=16;}
+      rrect(g,x-bw/2,y-bh/2,bw,bh,6*s);g.fill();g.restore();
+      g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.5*s;rrect(g,x-bw/2,y-bh/2,bw,bh,6*s);g.stroke();
+      if(s>0.3){g.fillStyle='#10141c';g.font=`700 ${Math.round((grace?11:16)*s)}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+        g.fillText(v.dead?'x':v.harm?`<${n.f}>`:String(n.f),x,y+1);
+        const tag=n.bp||n.k==='bend'?'b':{hammer:'h',pull:'p',slide:'/',tap:'T'}[n.k];
+        if(tag){g.fillStyle='#fff';g.font=`700 ${Math.round(12*s)}px system-ui,sans-serif`;g.fillText(tag,x+bw/2+7*s,y-bh/2);}
+        g.textBaseline='alphabetic';}
+      g.globalAlpha=1;});});
+  // 彈到的瞬間：判定線上亮一下
+  fx.forEach(f=>{const x=X(f.u,0),r=lw*0.55*(1+f.k*0.6);g.globalAlpha=1-f.k;
+    const gr=g.createRadialGradient(x,yb,0,x,yb,r);gr.addColorStop(0,'#fff');gr.addColorStop(0.35,f.col);gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=gr;g.beginPath();g.ellipse(x,yb,r,r*0.45,0,0,Math.PI*2);g.fill();g.globalAlpha=1;});
+  // 弦名
+  g.font='600 12px system-ui,sans-serif';g.textAlign='center';
+  for(let s=1;s<=N;s++){g.fillStyle=HWC[(s-1)%HWC.length];g.fillText(`${s} ${nm(TUNE[s-1])}`,X(laneU(s),0),H-6);}
+  // 預備拍倒數
+  const run=(state&&!state.single)||TM.run;
+  if(run&&beat<ra-0.02){const m=MEAS[measureAt(ra)],u=unitOf(m),k=Math.ceil((ra-beat)/u-1e-6);
+    if(k<=8){g.fillStyle='rgba(255,255,255,.45)';g.font=`800 ${Math.round(H*0.22)}px system-ui,sans-serif`;g.textAlign='center';g.fillText(String(k),cx,H*0.42);}}
+  g.textAlign='start';
+}
+{const _r1=render;render=function(b,real){_r1(b);hwDraw(real==null?b:real);};}
+function hwShow(){const on=hwOn();$('hwPanel').hidden=!on;try{localStorage.setItem('lickHw',on?'1':'0');}catch(_){}if(on)hwDraw(HW.real);}
+try{if(localStorage.getItem('lickHw')==='0')$('hwOn').checked=false;}catch(_){}
+$('hwOn').onchange=hwShow;hwShow();
+window.addEventListener('resize',()=>hwDraw(HW.real));
 function errShow(e,mine){
   if(TM.run){tmMsg('請先按「停止」，再看錯誤的地方。','bad');return;}
   const r=errRow(e.beat);ERR_FOCUS=e;ERR_ROW=r;
