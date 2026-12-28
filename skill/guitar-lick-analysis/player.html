@@ -82,6 +82,19 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .hwp{padding:8px}
 #hw{display:block;width:100%;height:clamp(270px,50vw,430px);border-radius:8px;background:#121822;touch-action:pan-y}
 .hwtip{margin:6px 4px 0;font-size:.8rem;color:var(--muted)}
+.viewnav{padding:10px 12px}
+.vtabs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.viewnav button{padding:6px 10px;font-size:.88rem;min-height:0;min-width:0;white-space:nowrap}
+.vtabs button{flex:0 0 auto;padding:6px 8px}
+.viewnav .selbar{gap:6px 8px}
+.viewnav #selInfo{font-size:.8rem}
+.vtabs [role=tab]{font-weight:700}
+.vtabs [role=tab][aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.vtabs .jump{margin-left:auto}
+.viewnav .selbar{margin:10px 0 0}
+.vnquiz{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:.9rem}
+.vnquiz[hidden]{display:none}
+.vnquiz #vnMsg[data-kind=ok]{color:var(--good)} .vnquiz #vnMsg[data-kind=bad]{color:var(--bad)}
 .tm .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .tm select{max-width:260px}
 .meter{width:140px;height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:inline-block;vertical-align:middle}
@@ -146,7 +159,6 @@ details.help b{color:var(--fg)}
       <label><input type="checkbox" id="click" checked> 節拍器</label>
       <label>音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
       <label><input type="checkbox" id="countin" checked> 預備拍</label>
-      <label><input type="checkbox" id="hwOn" checked> 🎮 遊戲畫面</label>
     </div>
     <div class="controls" id="audRow" hidden style="margin-top:10px">
       <label>一起播 <select id="audSrc"><option value="off">不播 mp3</option><option value="orig">原曲</option><option value="gtr">無吉他伴奏</option></select></label>
@@ -172,12 +184,24 @@ details.help b{color:var(--fg)}
 
 
 
+  <section class="panel viewnav" id="viewNav">
+    <div class="vtabs" role="tablist" aria-label="切換畫面"><button role="tab" data-v="hw">🎮 遊戲</button><button role="tab" data-v="fb">🎸 指板</button><button role="tab" data-v="tab">🎼 譜面</button><button class="jump" id="toQuiz">🎯 測驗 ↓</button></div>
+    <div class="vnquiz" id="vnQuiz" hidden><span id="vnPhase" class="mono2"></span><span id="vnMsg"></span><button id="vnStop">■ 停止測驗</button></div>
+    <div class="controls selbar" id="selBar">
+      <span class="mono2" id="selInfo"></span>
+      <label id="selModeWrap"><input type="checkbox" id="selMode"> 用手指圈選</label>
+      <button id="selPlay">▶ 播放選取</button>
+      <button id="stepPrev">⏮ 上一拍</button><button id="stepCur">▶ 這一拍</button><button id="stepNext">下一拍 ⏭</button>
+      <button id="selClear">✕ 取消選取</button>
+    </div>
+  </section>
+
   <section class="panel hwp" id="hwPanel">
     <canvas id="hw" aria-label="音樂遊戲畫面：音符沿著弦落下，碰到判定線時彈"></canvas>
     <p class="hwtip">吉他琴頸橫放：細弦在上、粗弦在下，下面是格數。音符從遠方飛過來，落到發光的指板上「那條弦 × 那一格」時彈；快到時指板上會先出現虛線框。方塊上是格數（h 搥弦、p 勾弦、/ 滑音、b 推弦）。測驗時彈過的音會標綠色 ✓ 或紅色 Miss ✕（會晚一點點出現）。</p>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="fbPanel" hidden>
     <div class="now"><span class="pos" id="pos"></span><span class="cnt" id="count"></span><span class="what" id="what"></span></div>
     <div class="scroll"><svg id="fb" style="width:100%;min-width:640px;display:block" role="img" aria-label="指板動畫"></svg></div>
     <div class="legend">
@@ -192,15 +216,8 @@ details.help b{color:var(--fg)}
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="tabPanel" hidden>
     <h2>TAB 時間軸</h2>
-    <div class="controls selbar" id="selBar">
-      <span class="mono2" id="selInfo"></span>
-      <label id="selModeWrap"><input type="checkbox" id="selMode"> 用手指圈選</label>
-      <button id="selPlay">▶ 播放選取</button>
-      <button id="stepPrev">⏮ 上一拍</button><button id="stepCur">▶ 這一拍</button><button id="stepNext">下一拍 ⏭</button>
-      <button id="selClear">✕ 取消選取</button>
-    </div>
     <div class="scroll" id="scorewrap" hidden><img id="scoreimg" alt="原譜" style="display:block;width:100%;min-width:720px;background:#fff;border-radius:6px"></div>
     <div class="scroll" id="tabwrap"><svg id="tab" style="display:block" role="img" aria-label="TAB 時間軸"></svg></div>
   </section>
@@ -610,7 +627,7 @@ function drawSel(){if(!selG)return;selG.innerHTML='';const H=+tab.viewBox.baseVa
   if(STEP!=null){const x=stepBeats()[STEP];if(x!=null)box(x,beatEnd(x),0.2);}}
 function rangeTxt(){if(!SEL)return '整句';const bs=stepBeats();return `${beatLabel(SEL.a)} → ${beatLabel(bs[bs.length-1])}（${bs.length} 拍）`;}
 function selInfo(){if(!L)return;const bs=stepBeats();
-  $('selInfo').textContent=(SEL?`選取：${rangeTxt()}`:'用滑鼠在譜上拖曳，圈起要練的範圍（點一下 = 選一拍）')+(STEP!=null?`　·　逐拍 ${STEP+1} / ${bs.length}：${beatLabel(bs[STEP])}`:'');
+  $('selInfo').textContent=(SEL?`選取：${rangeTxt()}`:(VIEW==='tab'?'用滑鼠在譜上拖曳，圈起要練的範圍（點一下 = 選一拍）':'切到「🎼 譜面」可以圈選要練的範圍；⏮ ▶ ⏭ 一拍一拍播'))+(STEP!=null?`　·　逐拍 ${STEP+1} / ${bs.length}：${beatLabel(bs[STEP])}`:'');
   $('selPlay').textContent=SEL?'▶ 播放選取':'▶ 播放整句';$('selClear').hidden=!SEL;
   $('tmRange').textContent='測驗範圍：'+rangeTxt();}
 function evBeat(e){const r=tab.getBoundingClientRect(),w=+tab.viewBox.baseVal.width||r.width;return Math.max(0,Math.min(TOTAL-1e-3,((e.clientX-r.left)*w/r.width-TP+6)/TW));}
@@ -842,7 +859,7 @@ const TM={stream:null,proc:null,chunks:[],latency:0,run:null,peak:-120,mon:null,
 try{TM.latency=+(localStorage.getItem('lickLatency')||0)||0;}catch(e){}
 const PRESET={loose:{tol:0.08,cents:50,extra:9,rest:20},std:{tol:0.055,cents:35,extra:12,rest:25},strict:{tol:0.035,cents:25,extra:15,rest:30}};
 const ETYPE={miss:'漏音',time:'節拍',extra:'雜音',rest:'止音',pitch:'音高'};
-function tmMsg(t,kind){const m=$('tmMsg');m.textContent=t;m.dataset.kind=kind||'';}
+function tmMsg(t,kind){const m=$('tmMsg');m.textContent=t;m.dataset.kind=kind||'';const v=$('vnMsg');if(v){v.textContent=t;v.dataset.kind=kind||'';}}
 function beatLabel(b){const mi=measureAt(Math.max(0,b)),m=MEAS[mi];const den=+String(m.ts).split('/')[1]||4,u=4/den;return `M${mi+1} · 第 ${Math.floor((Math.max(0,b)-m.start)/u)+1} 拍`;}
 function tmSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);}
 
@@ -1061,7 +1078,8 @@ function tmStart(kind,cont){
   if(!cont){$('tmErrs').innerHTML='';clearErrMarks();
     const rg=beats?`一拍一拍（共 ${beats.length} 拍），從 ${beatLabel(A)} 開始；`:SEL?`範圍 ${rangeTxt()}；`:'';
     tmMsg(rg+(kind==='test'?`正式測驗：${beats?'每一拍':''}連續 ${target} 次全對才過關，錯一次就歸零。預備拍後開始。`:beats?'練習：每一拍彈對就換下一拍。預備拍後開始。':'練習：每彈完一次就會告訴你哪裡錯。預備拍後開始。'),'');}
-  $('tmStop').disabled=false;
+  $('tmStop').disabled=false;$('vnQuiz').hidden=false;
+  if(!cont)try{$('viewNav').scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}   // 開始測驗：捲回畫面，結果在上面也看得到
   const loop=()=>{const R=TM.run;if(!R||R!==RUN)return;const now=ctx.currentTime,per=R.len+R.gap;
     const k=Math.floor((now-R.T0)/per);
     for(let j=Math.max(0,R.sched+1);j<=k+1;j++){const S=R.T0+j*per;if(S-now>1.2)break;
@@ -1074,7 +1092,7 @@ function tmStart(kind,cont){
     if(now>=R.T0&&k>=0&&pos<R.len+0.7)liveJudge(R,k,S,pos);
     if(now<R.T0)render(R.A-0.001,real);else if(pos<R.len)render(R.A+pos/R.spb);else hwDraw(real);
     const stp=R.beats?`第 ${R.si+1} / ${R.beats.length} 拍（${beatLabel(R.A)}）· `:'';
-    $('tmPhase').textContent=stp+(now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次');
+    $('tmPhase').textContent=$('vnPhase').textContent=stp+(now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次');
     if(now>R.T0+R.next*per+R.len+0.6){tmJudge(R.next);R.next++;}
     nodes=nodes.filter(n=>n.end>now-0.5);
     if(TM.run===RUN)RUN.raf=requestAnimationFrame(loop);};
@@ -1101,7 +1119,7 @@ function tmJudge(j){
 function tmStop(silent){
   CLICK_HI=false;const R=TM.run;if(R){cancelAnimationFrame(R.raf);TM.run=null;stopAll();
     if(!silent&&R.kind==='test'&&R.attempts)logSession(R,'中止');}
-  $('tmStop').disabled=true;$('tmPhase').textContent='';
+  $('tmStop').disabled=true;$('tmPhase').textContent='';$('vnQuiz').hidden=true;
 }
 function drawStreak(){const R=TM.run,t=R?R.target:Math.max(1,+$('tmTarget').value||5),s=R?R.streak:0;
   $('tmStreak').innerHTML=Array.from({length:t},(_,i)=>`<span class="dot${i<s?' on':''}"></span>`).join('')+`<span class="sc">${R?`連續 ${s} / ${t}　共 ${R.attempts} 次、全對 ${R.clean} 次`:''}</span>`;}
@@ -1166,9 +1184,10 @@ function liveMarks(g,X,Y,cl){   // 在遊戲畫面上畫 ✓ / Miss (X(st)、Y(s
    每條弦一個軌道 (左 = 低音弦)，音符方塊依拍子落下，碰到判定線的那一刻就是要彈的時間。
    跟播放 / 測驗共用節拍時鐘：render(b, real) 的 real = 實際拍點 (預備拍時比起點小，音符會先落下來)。
    畫面上看得到的時間固定約 2.6 秒 (慢速時方塊不會擠在一起)。播放 / 測驗範圍以外的音變暗。 */
+let VIEW='hw';
 const HW={cv:$('hw'),real:0,lo:null,hi:null,tlo:0,thi:5};
 const HWC=['#ff5d73','#ffc23d','#3fc1ff','#ff7ad9','#4fd88a','#b48cff','#f2e05a','#5ee0d0'];
-function hwOn(){return $('hwOn').checked;}
+function hwOn(){return VIEW==='hw';}
 function hwRange(){const S=state;if(S&&!S.single)return [S.from,S.to];if(TM.run)return [TM.run.A,TM.run.B];return SEL?[SEL.a,SEL.b]:[0,TOTAL];}
 function rrect(g,x,y,w,h,r){r=Math.min(r,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 function hwDraw(beat){HW.real=beat;
@@ -1242,14 +1261,20 @@ function hwDraw(beat){HW.real=beat;
   g.textAlign='start';
 }
 {const _r1=render;render=function(b,real){_r1(b);hwDraw(real==null?b:real);};}
-function hwShow(){const on=hwOn();$('hwPanel').hidden=!on;try{localStorage.setItem('lickHw',on?'1':'0');}catch(_){}if(on)hwDraw(HW.real);}
-try{if(localStorage.getItem('lickHw')==='0')$('hwOn').checked=false;}catch(_){}
-$('hwOn').onchange=hwShow;hwShow();
+/* ---- 畫面分頁：🎮 遊戲畫面 / 🎸 指板 / 🎼 譜面，一次只顯示一種 (記在 lickView) ---- */
+function setView(v){if(!['hw','fb','tab'].includes(v))v='hw';VIEW=v;
+  $('hwPanel').hidden=v!=='hw';$('fbPanel').hidden=v!=='fb';$('tabPanel').hidden=v!=='tab';$('selModeWrap').hidden=v!=='tab';
+  document.querySelectorAll('.vtabs [data-v]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
+  try{localStorage.setItem('lickView',v);}catch(_){}if(typeof selInfo==='function')selInfo();if(v==='hw')hwDraw(HW.real);}
+document.querySelectorAll('.vtabs [data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+$('toQuiz').onclick=()=>{try{$('tmPanel').scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}};
+$('vnStop').onclick=()=>tmStop(false);
+{let v0='hw';try{v0=localStorage.getItem('lickView')||'hw';}catch(_){}setView(v0);}
 window.addEventListener('resize',()=>hwDraw(HW.real));
 function errShow(e,mine){
   if(TM.run){tmMsg('請先按「停止」，再看錯誤的地方。','bad');return;}
   const r=errRow(e.beat);ERR_FOCUS=e;ERR_ROW=r;
-  try{$('fb').scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}
+  try{$('viewNav').scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}
   if(!mine){play(r.from,r.to,false,true);return;}
   const A=TM.lastTake;if(!A){tmMsg('還沒有你彈的錄音，請先練習一次。','bad');return;}
   initAudio();ctx.resume();stopAll();
