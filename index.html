@@ -99,6 +99,8 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 #hw{display:block;width:100%;height:clamp(270px,50vw,430px);border-radius:8px;background:#121822;touch-action:pan-y}
 .hwtip{margin:6px 4px 0;font-size:.8rem;color:var(--muted)}
 .viewnav{padding:10px 12px}
+.rowsh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rowsTog{font-size:.9rem;font-weight:500;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 .vtabs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
 .viewnav button{padding:6px 10px;font-size:.88rem;min-height:0;min-width:0;white-space:nowrap}
 .vtabs button{flex:0 0 auto;padding:6px 8px}
@@ -239,8 +241,8 @@ details.help b{color:var(--fg)}
   </section>
 
   <section class="panel">
-    <h2>每一拍怎麼彈</h2>
-    <div class="scroll"><table>
+    <h2 class="rowsh">每一拍怎麼彈 <label class="rowsTog"><input type="checkbox" id="rowsOn"> 顯示</label></h2>
+    <div class="scroll" id="rowsWrap" hidden><table>
       <thead><tr><th>位置</th><th>弦 / 格</th><th>音</th><th>節奏</th><th>技巧</th><th>指法</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
@@ -1277,6 +1279,9 @@ function hwDraw(beat){HW.real=beat;
   g.textAlign='start';
 }
 {const _r1=render;render=function(b,real){_r1(b);hwDraw(real==null?b:real);};}
+/* ---- 「每一拍怎麼彈」表預設收起來，勾「顯示」才打開 (記在 lickRows) ---- */
+{const cb=$('rowsOn'),show=()=>{$('rowsWrap').hidden=!cb.checked;try{localStorage.setItem('lickRows',cb.checked?'1':'0');}catch(_){}};
+  try{cb.checked=localStorage.getItem('lickRows')==='1';}catch(_){}cb.onchange=show;show();}
 /* ---- 畫面分頁：🎮 遊戲畫面 / 🎸 指板 / 🎼 譜面，一次只顯示一種 (記在 lickView) ---- */
 function setView(v){if(!['hw','fb','tab'].includes(v))v='hw';VIEW=v;
   $('hwPanel').hidden=v!=='hw';$('fbPanel').hidden=v!=='fb';$('tabPanel').hidden=v!=='tab';$('selModeWrap').hidden=v!=='tab';
