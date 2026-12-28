@@ -32,7 +32,7 @@ python -X utf8 make_pwa.py ... --piano "<scratchpad>/piano/piano_bundle.html" --
 
 - **八度**：預設「吉他譜上的音高」(= 實際音高 + 12，大多落在中央 C 以上，右手好彈)；可改實際音高或再高八度 (記在 `pianoOct`)。中位數低於 A3 時自動用低音譜號。
 - **鍵盤動畫**：自動取音域 (C 到 B 整組)，彈下去的鍵上色 + 指法數字、虛線框 = 下一個音、綠條 = MIDI 按著的鍵。「琴鍵上顯示」可換成音名。
-- **每一拍怎麼彈** 表預設收起來 (`#rowsWrap` hidden)，標題旁勾「顯示」才打開，記在 localStorage `pianoRows`。
+- **每一拍怎麼彈** 整區預設隱藏 (`#rowsWrap` section hidden)，勾分頁列 (selBar) 最後的「📋 每一拍怎麼彈」才顯示，記在 localStorage `pianoRows`。
 - **畫面分頁** (`#viewNav` / `setView()`，localStorage `pianoView`)：🎮 遊戲 (遊戲畫面＋鍵盤) / 🎹 鍵盤 / 🎼 譜面 一次只顯示一種 (鍵盤是 `#fbPanel`，遊戲畫面 `#hw` 在它上面；譜面是 `#tabPanel`)。其他同吉他頁 (⏮ ▶ ⏭、🎯 測驗 ↓、測驗進度顯示在分頁列)。
 - **🎮 遊戲畫面** (canvas `#hw`，在 `#kbwrap` 裡鍵盤正上方，跟鍵盤一起捲動)：Synthesia 式落下長條，位置對齊 `KX` 的琴鍵，長度 = 按住多久，底部碰到琴鍵 = 按下去；長條上寫指法 (或音名，跟「琴鍵上顯示」一樣)，倚音是紫色細條。時鐘、倒數、範圍外變暗同吉他頁，開關記在 `pianoHw`。
 - **測驗中即時 ✓ / Miss**：同吉他頁 (quiz.md)，畫在琴鍵上方。MIDI 用 `analyzeMidi(evs,spb,P,A2,B2)` (只延遲 0.12 秒、最準)：漏彈、按錯鍵、太早、太晚 = Miss；錄音介面 / 麥克風用 `analyze()`。

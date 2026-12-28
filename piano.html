@@ -100,8 +100,7 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 #score.selon{touch-action:none}
 #hw{display:block;width:100%;height:clamp(190px,30vw,320px);background:#121822;border-radius:8px 8px 0 0}
 .viewnav{padding:10px 12px}
-.rowsh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.rowsTog{font-size:.9rem;font-weight:500;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.rowsTog{font-size:.88rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 .vtabs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
 .viewnav button{padding:6px 10px;font-size:.88rem;min-height:0;min-width:0;white-space:nowrap}
 .vtabs button{flex:0 0 auto;padding:6px 8px}
@@ -216,6 +215,7 @@ details.help b{color:var(--fg)}
       <button id="selPlay">▶ 播放選取</button>
       <button id="stepPrev">⏮ 上一拍</button><button id="stepCur">▶ 這一拍</button><button id="stepNext">下一拍 ⏭</button>
       <button id="selClear">✕ 取消選取</button>
+      <label class="rowsTog"><input type="checkbox" id="rowsOn"> 📋 每一拍怎麼彈</label>
     </div>
   </section>
 
@@ -240,9 +240,9 @@ details.help b{color:var(--fg)}
     <div class="scroll" id="scorewrap"><svg id="score" style="display:block" role="img" aria-label="五線譜和鋼琴捲軸"></svg></div>
   </section>
 
-  <section class="panel">
-    <h2 class="rowsh">每一拍怎麼彈 <label class="rowsTog"><input type="checkbox" id="rowsOn"> 顯示</label></h2>
-    <div class="scroll" id="rowsWrap" hidden><table>
+  <section class="panel" id="rowsWrap" hidden>
+    <h2>每一拍怎麼彈</h2>
+    <div class="scroll"><table>
       <thead><tr><th>位置</th><th>音</th><th>琴鍵（右上小字 = 建議指法）</th><th>節奏</th><th>鋼琴彈法</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
@@ -1177,7 +1177,7 @@ function hwDraw(beat){HW.real=beat;
     if(k<=8){g.fillStyle='rgba(255,255,255,.45)';g.font=`800 ${Math.round(H*0.3)}px system-ui,sans-serif`;g.textAlign='center';g.fillText(String(k),vis.scrollLeft+vis.clientWidth/2,H*0.45);g.textAlign='start';}}
 }
 {const _r1=render;render=function(b,real){_r1(b);hwDraw(real==null?b:real);};}
-/* ---- 「每一拍怎麼彈」表預設收起來，勾「顯示」才打開 (記在 pianoRows) ---- */
+/* ---- 「每一拍怎麼彈」整區預設隱藏，勾分頁列最後的「📋 每一拍怎麼彈」才顯示 (記在 pianoRows) ---- */
 {const cb=$('rowsOn'),show=()=>{$('rowsWrap').hidden=!cb.checked;try{localStorage.setItem('pianoRows',cb.checked?'1':'0');}catch(_){}};
   try{cb.checked=localStorage.getItem('pianoRows')==='1';}catch(_){}cb.onchange=show;show();}
 /* ---- 畫面分頁：🎮 遊戲＋鍵盤 / 🎹 鍵盤 / 🎼 譜面，一次只顯示一種 (記在 pianoView) ---- */
