@@ -83,6 +83,7 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 #hw{display:block;width:100%;height:clamp(270px,50vw,430px);border-radius:8px;background:#121822;touch-action:pan-y}
 .hwtip{margin:6px 4px 0;font-size:.8rem;color:var(--muted)}
 .viewnav{padding:10px 12px}
+.rowsTog{font-size:.88rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 .vtabs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
 .viewnav button{padding:6px 10px;font-size:.88rem;min-height:0;min-width:0;white-space:nowrap}
 .vtabs button{flex:0 0 auto;padding:6px 8px}
@@ -193,6 +194,7 @@ details.help b{color:var(--fg)}
       <button id="selPlay">▶ 播放選取</button>
       <button id="stepPrev">⏮ 上一拍</button><button id="stepCur">▶ 這一拍</button><button id="stepNext">下一拍 ⏭</button>
       <button id="selClear">✕ 取消選取</button>
+      <label class="rowsTog"><input type="checkbox" id="rowsOn"> 📋 每一拍怎麼彈</label>
     </div>
   </section>
 
@@ -222,7 +224,7 @@ details.help b{color:var(--fg)}
     <div class="scroll" id="tabwrap"><svg id="tab" style="display:block" role="img" aria-label="TAB 時間軸"></svg></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="rowsWrap" hidden>
     <h2>每一拍怎麼彈</h2>
     <div class="scroll"><table>
       <thead><tr><th>位置</th><th>弦 / 格</th><th>音</th><th>節奏</th><th>技巧</th><th>指法</th><th></th></tr></thead>
@@ -1261,6 +1263,9 @@ function hwDraw(beat){HW.real=beat;
   g.textAlign='start';
 }
 {const _r1=render;render=function(b,real){_r1(b);hwDraw(real==null?b:real);};}
+/* ---- 「每一拍怎麼彈」整區預設隱藏，勾分頁列最後的「📋 每一拍怎麼彈」才顯示 (記在 lickRows) ---- */
+{const cb=$('rowsOn'),show=()=>{$('rowsWrap').hidden=!cb.checked;try{localStorage.setItem('lickRows',cb.checked?'1':'0');}catch(_){}};
+  try{cb.checked=localStorage.getItem('lickRows')==='1';}catch(_){}cb.onchange=show;show();}
 /* ---- 畫面分頁：🎮 遊戲畫面 / 🎸 指板 / 🎼 譜面，一次只顯示一種 (記在 lickView) ---- */
 function setView(v){if(!['hw','fb','tab'].includes(v))v='hw';VIEW=v;
   $('hwPanel').hidden=v!=='hw';$('fbPanel').hidden=v!=='fb';$('tabPanel').hidden=v!=='tab';$('selModeWrap').hidden=v!=='tab';
