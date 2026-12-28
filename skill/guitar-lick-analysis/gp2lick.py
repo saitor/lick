@@ -36,9 +36,10 @@ TECH_TIPS = {
     'double': ('雙音', '兩條弦同時壓穩，撥弦範圍只限這兩條，其他弦用左手消音。'),
     'letring': ('延音 let ring', '按住的音讓它一直響，換下一個音時手指不要碰到還在響的弦。'),
     'staccato': ('斷奏', '撥完馬上放鬆左手 (或用右手掌) 止音，聲音要短促。'),
+    'accent': ('重音 >', '標 > 的音撥重一點、清楚一點，其他音維持一般音量，做出強弱對比。'),
 }
 TECH_ORDER = ['slide', 'hammer', 'pull', 'bend', 'vib', 'pm', 'harm', 'dead', 'ghost', 'trem', 'tap',
-              'chord', 'double', 'letring', 'staccato']
+              'chord', 'double', 'letring', 'staccato', 'accent']
 
 
 def pname(m):
@@ -372,6 +373,8 @@ def tech_of(v, n, i):
         t.append('dead')
     if v.get('vel', 1) < 0.5:
         t.append('ghost')
+    if v.get('vel', 1) > 1.1 and i == 0:
+        t.append('accent')
     if n.get('tr') or (i + 1 < len(v['n']) and v['n'][i + 1].get('tr')):
         t.append('trem')
     if v.get('vib') is not None and abs(v['vib'] - n['t']) < 0.6:

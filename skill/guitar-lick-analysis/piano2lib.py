@@ -14,6 +14,7 @@
   推弦 / 回弦 (bp)                     → 音高每變一個半音以上就彈一個新音 (推到的音標 bend)；預推直接彈推到的音
   倚音                                 → 倚音 (grace)
   幽靈音 (vel < 0.5)                   → 輕彈 (soft)
+  重音 (vel > 1.1，第一個撥的音)       → 重音 > (acc，flag 32)
   死音 x                               → 去掉 (沒有音高)
   泛音                                 → 彈泛音的實際音高 (hp)
   往外滑出 (out)                       → 前一個音提早結束
@@ -23,7 +24,7 @@
 import argparse, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-F_GRACE, F_SOFT, F_LEG, F_BEND, F_SLIDE = 1, 2, 4, 8, 16
+F_GRACE, F_SOFT, F_LEG, F_BEND, F_SLIDE, F_ACC = 1, 2, 4, 8, 16, 32
 
 
 def load_lib(path):
@@ -40,6 +41,7 @@ def voice_notes(v, tune):
         return []
     base = tune[v['s'] - 1]
     soft = (v.get('vel') or 1) < 0.5
+    acc = (v.get('vel') or 1) > 1.1     # 重音 >：只標第一個撥的音
     ns = v['n']
     out, cur = [], None
     for i, n in enumerate(ns):
@@ -73,6 +75,8 @@ def voice_notes(v, tune):
                 f |= F_SOFT
             if j == 0 and k == 'grace':
                 f |= F_GRACE
+            if acc and j == 0 and (k == 'pick' or i == 1 and ns[0].get('k') == 'grace'):
+                f |= F_ACC
             if cur and (j > 0 or k in ('slide', 'hammer', 'pull', 'tap', 'tie')):
                 f |= F_LEG
             if j > 0 or s:
