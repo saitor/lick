@@ -418,17 +418,19 @@ def warmups():
         t = 0.0
         for st in starts:
             notes = []
-            for (off, dur) in pattern:
-                notes.append([round(t, 4), dur, st + off, vowel])
+            for k, (off, dur) in enumerate(pattern):  # off = None 是休止；vowel 可給 list (跟 pattern 一一對應)
+                if off is not None:
+                    notes.append([round(t, 4), dur, st + off, vowel if isinstance(vowel, str) else vowel[k]])
                 t += dur
             total = sum(d for _, d in pattern)
+            offs = [o for o, _ in pattern if o is not None]
             bars = int(-(-total // 4))
             a = notes[0][0]
             for k in range(bars + 1):
                 meas.append({'start': round(a + 4 * k, 4), 'len': 4, 'ts': '4/4'})
             ph.append({'bar': len(meas) - bars, 'from': a, 'start': a, 'end': round(t, 4),
-                       'lo': st + min(o for o, _ in pattern), 'hi': st + max(o for o, _ in pattern),
-                       'leap': max((abs(pattern[i + 1][0] - pattern[i][0]) for i in range(len(pattern) - 1)), default=0),
+                       'lo': st + min(offs), 'hi': st + max(offs),
+                       'leap': max((abs(b - a_) for a_, b in zip(offs, offs[1:])), default=0),
                        'lyr': f'{nn(st)} 起', 'n': notes, 'bass': [[a, 4 * bars, st - 24]]})
             t = a + 4 * (bars + 1)
         return {'name': name, 'sub': sub, 'tempo': tempo, 'male': False, 'shift': 0, 'warm': True,
@@ -444,6 +446,15 @@ def warmups():
                     [(0, 4)], 'i', list(range(64, 77)), tempo=80))
     songs.append(mk('暖聲 4｜三度跳 + 節奏', '八分音符 1-3-5-3-1，咬字清楚、每個音準時進來。',
                     [(0, .5), (4, .5), (7, .5), (4, .5), (0, 1), (0, 1)], 'na', up, tempo=100))
+    # 男生練女聲：共鳴 → 閉合 → 換聲 → 套旋律 (偽音太虛、太假時練這組)
+    songs.append(mk('暖聲 5｜女聲共鳴「嘿」', '先不出聲像小狗輕喘 5 下（頭暈就停），保持那個小而亮的嘴型，短短地說「嘿」。聲音集中在口腔前面、胸口少震動，脖子不要緊。',
+                    [(0, .5), (None, .5)] * 4 + [(0, 2)], '嘿', list(range(55, 61)), tempo=70))
+    songs.append(mk('暖聲 6｜嗯→ㄋㄟ（把聲音變實）', '閉嘴「嗯」3 拍，不換氣直接打開成「ㄋㄟ」3 拍。用說話的音量，「ㄋㄟ」要跟「嗯」一樣實；聽到呼呼的氣聲就回到「嗯」重來。',
+                    [(0, 3), (0, 3)], ['嗯', 'ㄋㄟ'], list(range(55, 62)), tempo=60))
+    songs.append(mk('暖聲 7｜嗚・滑過換聲點', '1-3-5-8-5-3-1 連成一條線，音跟音之間用滑的，不要斷。越高越小聲；會破的地方放慢、再小聲一點。也可以改用彈唇（嘟嘟嘟）。',
+                    [(0, 1), (4, 1), (7, 1), (12, 2), (7, 1), (4, 1), (0, 1)], '嗚', list(range(50, 58)), tempo=72))
+    songs.append(mk('暖聲 8｜ㄋㄟ・套進旋律', '1-2-3-5-3-2-1 全部唱「ㄋㄟ」，保持暖聲 6 的實感和暖聲 5 的小共鳴。順了之後，把你要唱的那句歌也先用「ㄋㄟ」唱，再換回歌詞。',
+                    [(0, 1), (2, 1), (4, 1), (7, 1), (4, 1), (2, 1), (0, 2)], 'ㄋㄟ', list(range(57, 65)), tempo=80))
     return songs
 
 
