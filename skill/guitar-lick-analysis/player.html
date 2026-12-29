@@ -82,6 +82,15 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .hwp{padding:8px}
 #hw{display:block;width:100%;height:clamp(270px,50vw,430px);border-radius:8px;background:#121822;touch-action:pan-y}
 .hwtip{margin:6px 4px 0;font-size:.8rem;color:var(--muted)}
+.hwbox{position:relative}
+.selfcam{position:absolute;top:8px;right:8px;z-index:2;max-height:72%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:8px;border:2px solid rgba(255,255,255,.4);box-shadow:0 2px 12px #000a;cursor:pointer}
+.selfcam.tl{right:auto;left:8px}
+.selfcam.s1{width:22%}.selfcam.s2{width:32%}.selfcam.s3{width:48%}
+.selfcam.o-mirror{transform:scaleX(-1)}.selfcam.o-rot{transform:rotate(180deg)}.selfcam.o-flipy{transform:scaleY(-1)}
+.camrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:6px 4px 0;font-size:.85rem}
+.camrow label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;font-weight:700}
+.camrow select,.camrow button{padding:4px 8px;font-size:.85rem;min-height:0}
+#camMsg{color:var(--muted)}
 .viewnav{padding:10px 12px}
 .rowsTog{font-size:.88rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 .vtabs{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
@@ -199,8 +208,9 @@ details.help b{color:var(--fg)}
   </section>
 
   <section class="panel hwp" id="hwPanel">
-    <canvas id="hw" aria-label="音樂遊戲畫面：音符沿著弦落下，碰到判定線時彈"></canvas>
-    <p class="hwtip">吉他琴頸橫放：細弦在上、粗弦在下，下面是格數。音符從遠方飛過來，落到發光的指板上「那條弦 × 那一格」時彈；快到時指板上會先出現虛線框。方塊上是格數（h 搥弦、p 勾弦、/ 滑音、b 推弦）。測驗時彈過的音會標綠色 ✓ 或紅色 Miss ✕（會晚一點點出現）。</p>
+    <div class="hwbox"><canvas id="hw" aria-label="音樂遊戲畫面：音符沿著弦落下，碰到判定線時彈"></canvas><video id="selfCam" class="selfcam s1 o-mirror" muted playsinline autoplay hidden title="點一下換到另一邊角落"></video></div>
+    <div class="camrow"><label><input type="checkbox" id="camOn"> 📷 顯示自己</label><select id="camDev" aria-label="鏡頭" hidden></select><select id="camOri" aria-label="畫面方向"><option value="mirror">鏡像（像照鏡子）</option><option value="rot">轉 180°（前鏡頭時跟遊戲同方向）</option><option value="none">原始</option><option value="flipy">上下翻轉</option></select><select id="camSize" aria-label="畫面大小"><option value="1" selected>小</option><option value="2">中</option><option value="3">大</option></select><button id="camPip" hidden>🗗 子母畫面</button><span id="camMsg"></span></div>
+    <p class="hwtip">吉他琴頸橫放：細弦在上、粗弦在下，下面是格數。音符從遠方飛過來，落到發光的指板上「那條弦 × 那一格」時彈；快到時指板上會先出現虛線框。方塊上是格數（h 搥弦、p 勾弦、/ 滑音、b 推弦）。測驗時彈過的音會標綠色 ✓ 或紅色 Miss ✕（會晚一點點出現）。📷 顯示自己：用鏡頭看自己的手（只開影像、不錄音，不影響 Miss 判斷，也不會存檔或上傳）；點畫面可換左右角落。</p>
   </section>
 
   <section class="panel" id="fbPanel" hidden>
@@ -1281,6 +1291,49 @@ $('toQuiz').onclick=()=>{try{$('tmPanel').scrollIntoView({behavior:'smooth',bloc
 $('vnStop').onclick=()=>tmStop(false);
 {let v0='hw';try{v0=localStorage.getItem('lickView')||'hw';}catch(_){}setView(v0);}
 window.addEventListener('resize',()=>hwDraw(HW.real));
+/* ---- 📷 顯示自己：遊戲畫面角落顯示鏡頭影像 (只開 video、audio:false，不碰測驗的錄音串流；不錄影、不上傳) ---- */
+const CAM={stream:null,busy:false};
+function camLS(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(_){}return null;}
+function camMsg(t){$('camMsg').textContent=t||'';}
+function camApply(){$('selfCam').className='selfcam s'+$('camSize').value+' '+(camLS('camCorner')||'tr')+' o-'+$('camOri').value;}
+async function camFill(){
+  if(!navigator.mediaDevices.enumerateDevices)return;
+  const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),sel=$('camDev');
+  const tr=CAM.stream&&CAM.stream.getVideoTracks()[0],cur=(tr&&tr.getSettings&&tr.getSettings().deviceId)||'';
+  sel.innerHTML='';ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('鏡頭 '+(i+1));sel.appendChild(o);});
+  if(cur)sel.value=cur;sel.hidden=ds.length<2;}
+function camStop(){if(CAM.stream){CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;}
+  const v=$('selfCam');v.srcObject=null;v.hidden=true;$('camPip').hidden=true;}
+async function camStart(){
+  if(CAM.busy)return;
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){camMsg('這個頁面不能開鏡頭（要用 https 網址或加到主畫面的 App）');$('camOn').checked=false;return;}
+  CAM.busy=true;camStop();camMsg('開啟鏡頭中…');
+  const id=camLS('camDev'),vc={width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}};
+  if(id)vc.deviceId={exact:id};else vc.facingMode='user';
+  let err=null;
+  try{CAM.stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});}catch(e){err=e;}
+  if(!CAM.stream&&id){delete vc.deviceId;vc.facingMode='user';try{CAM.stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});err=null;}catch(e){err=e;}}
+  CAM.busy=false;
+  if(!CAM.stream){$('camOn').checked=false;camLS('camOn','0');
+    camMsg(err&&err.name==='NotAllowedError'?'沒有相機權限：到瀏覽器（iPhone：設定 → Safari → 相機）允許後再勾一次':'開不了鏡頭：'+((err&&(err.message||err.name))||err));return;}
+  if(!$('camOn').checked){camStop();camMsg('');return;}   // 開啟途中又取消勾選
+  const v=$('selfCam');v.srcObject=CAM.stream;v.hidden=false;try{await v.play();}catch(_){}
+  $('camPip').hidden=!(document.pictureInPictureEnabled&&v.requestPictureInPicture);
+  camMsg('');try{await camFill();}catch(_){}}
+{const o=$('camOri'),s=$('camSize');o.value=camLS('camOri')||'mirror';s.value=camLS('camSize')||'1';camApply();
+  o.onchange=()=>{camLS('camOri',o.value);camApply();};
+  s.onchange=()=>{camLS('camSize',s.value);camApply();};
+  $('camDev').onchange=()=>{camLS('camDev',$('camDev').value);if($('camOn').checked)camStart();};
+  $('camOn').onchange=()=>{const on=$('camOn').checked;camLS('camOn',on?'1':'0');if(on)camStart();else{camStop();camMsg('');}};
+  $('selfCam').onclick=()=>{camLS('camCorner',(camLS('camCorner')||'tr')==='tr'?'tl':'tr');camApply();};
+  $('camPip').onclick=async()=>{try{if(document.pictureInPictureElement)await document.exitPictureInPicture();
+      else{await $('selfCam').requestPictureInPicture();camMsg('子母畫面不會套用鏡像 / 旋轉');}}catch(e){camMsg('子母畫面開不了：'+(e.message||e));}};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!document.pictureInPictureElement)camStop();}
+    else if($('camOn').checked&&!CAM.stream)camStart();});
+  // 上次有開：已經允許過相機才自動開 (避免一進頁面就跳權限詢問)
+  if(camLS('camOn')==='1'&&navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'camera'}).then(p=>{if(p.state==='granted'){$('camOn').checked=true;camStart();}}).catch(()=>{});}
+}
 function errShow(e,mine){
   if(TM.run){tmMsg('請先按「停止」，再看錯誤的地方。','bad');return;}
   const r=errRow(e.beat);ERR_FOCUS=e;ERR_ROW=r;
