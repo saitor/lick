@@ -73,6 +73,17 @@ details ol,details ul{margin:8px 0 0;padding-left:20px;color:var(--muted);displa
 details b{color:var(--fg)}
 input.my{font:inherit;width:100%;min-width:12em;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
 .lvl{padding:10px 12px;border-radius:8px;background:var(--grid);margin-top:10px}
+.gate{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.92rem}
+.gate .dots{display:inline-flex;gap:3px;flex-wrap:wrap}
+.gate .dots i{width:9px;height:9px;border-radius:50%;background:var(--grid);border:1px solid var(--line)}
+.gate .dots i.y{background:var(--good);border-color:var(--good)}.gate .dots i.n{background:var(--bad);border-color:var(--bad)}
+.gate.pass{padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--good) 14%,transparent)}
+table.cm{width:auto;border-collapse:separate;border-spacing:3px;font-family:var(--mono);font-size:.85rem}
+table.cm th,table.cm td{border:0;padding:0;text-align:center}
+table.cm td{width:42px;height:34px;border-radius:5px;background:var(--grid)}
+table.cm th{color:var(--muted);font-weight:500;padding:0 6px}
+table.cm td.d{color:#fff}table.cm td.e{color:#fff}
+.cmnote{color:var(--muted);font-size:.85rem;margin:6px 0 0}
 @media (max-width:600px){h1{font-size:1.8rem}.answers{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.lbl{min-width:0;flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -97,7 +108,8 @@ input.my{font:inherit;width:100%;min-width:12em;padding:4px 8px;border-radius:6p
     <span class="lbl" style="min-width:0">一輪</span>
     <select id="roundN" aria-label="一輪幾題"><option value="10" selected>10 題</option><option value="20">20 題</option><option value="0">不限</option></select>
     <label><input type="checkbox" id="hints"> 按鈕上顯示參考歌</label>
-    <label><input type="checkbox" id="autoNext" checked> 答對自動下一題</label></div>
+    <label><input type="checkbox" id="autoNext" checked> 答對自動下一題</label>
+    <label><input type="checkbox" id="focusPair" checked> 多出最常搞混的那一對</label></div>
 </section>
 
 <section class="panel stage">
@@ -108,6 +120,7 @@ input.my{font:inherit;width:100%;min-width:12em;padding:4px 8px;border-radius:6p
     <button id="next" disabled>下一題 ⏭</button>
   </div>
   <div class="status"><span>第 <b id="qn">0</b><span id="qt"></span> 題</span><span>答對 <b id="right">0</b></span><span>連對 <b id="streak">0</b></span><span id="dirTxt"></span></div>
+  <div class="gate" id="gate"></div>
   <div class="answers" id="answers"></div>
   <div class="fb" id="fb" aria-live="polite">先選好要練的音程，按「開始」。</div>
   <div class="cmp" id="cmp" hidden></div>
@@ -123,6 +136,10 @@ input.my{font:inherit;width:100%;min-width:12em;padding:4px 8px;border-radius:6p
 <section class="panel">
   <h2>各音程正確率</h2>
   <div class="scroll"><table><thead><tr><th>音程</th><th>正確率</th><th>最常聽成</th></tr></thead><tbody id="stats"></tbody></table></div>
+  <h2 style="margin-top:16px">混淆矩陣</h2>
+  <p class="sub" style="margin:0 0 8px">每一列是題目、每一欄是你第一次答的。綠色對角線 = 答對，紅色格子 = 把這列的音程聽成那一欄；顏色越深比例越高。</p>
+  <div class="scroll"><table class="cm" id="cm"></table></div>
+  <p class="cmnote" id="cmNote"></p>
   <div class="row" style="margin-top:10px"><button id="clearStats">清除紀錄</button><span class="sub" style="margin:0">紀錄存在這台裝置的瀏覽器裡</span></div>
 </section>
 
@@ -134,7 +151,7 @@ input.my{font:inherit;width:100%;min-width:12em;padding:4px 8px;border-radius:6p
 
 <section class="panel">
   <details><summary>怎麼練比較快進步？</summary><ul>
-    <li><b>先少後多</b>：從「入門」兩個音程開始，一輪 10 題全對再往下一階段。一次練太多種，反而每種都記不住。</li>
+    <li><b>先少後多</b>：從「入門」兩個音程開始，近 20 題答對 18 題（90%）再往下一階段。一次練太多種，反而每種都記不住。</li>
     <li><b>先分大類</b>：先聽是「空空的」（四度、五度、八度）還是「有顏色的」（三度、六度），再分大小：亮的是大、暗的是小。</li>
     <li><b>跟著唱</b>：聽完把兩個音唱出來。分不出來時按「🪜 用音階走一次」，跟著 Do-Re-Mi 往上數到第二個音。</li>
     <li><b>答錯時最重要</b>：用「▶ 正確」和「▶ 你選的」來回比較兩三次，聽出差在哪。</li>
@@ -191,7 +208,9 @@ const MAXF=15;
 
 /* ---------- 設定 ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
-const cfg=Object.assign({preset:0,iv:['P8','M3'],dir:['up'],speed:'0.75',roundN:'10',hints:false,autoNext:true},LS.get('ivCfg',{}));
+const cfg=Object.assign({preset:0,iv:['P8','M3'],dir:['up'],speed:'0.75',roundN:'10',hints:false,autoNext:true,focusPair:true},LS.get('ivCfg',{}));
+let recent=LS.get('ivRecent',{});  // {階段的音程組合:[1/0 第一次就答對?]}，最多留 GATE_N 筆
+const GATE_N=20,GATE_OK=18;       // 近 20 題答對 18 題 (90%) 才進下一階段
 let stats=LS.get('ivStats',{});     // {k:{r:答對,t:總數,c:{答成的k:次數}}}
 let mine=LS.get('ivMine',{});       // {k:'我的參考歌'}
 const save=()=>LS.set('ivCfg',cfg);
@@ -211,12 +230,13 @@ $('speed').onchange=e=>{cfg.speed=e.target.value;save();};
 $('roundN').onchange=e=>{cfg.roundN=e.target.value;save();resetRound();};
 $('hints').onchange=e=>{cfg.hints=e.target.checked;save();buildAnswers();};
 $('autoNext').onchange=e=>{cfg.autoNext=e.target.checked;save();};
+$('focusPair').onchange=e=>{cfg.focusPair=e.target.checked;save();renderGate();};
 function syncUI(){
   pre.value=cfg.preset;$('presetNote').textContent=PRESETS[cfg.preset].note||'';
   ivSel.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',cfg.iv.includes(b.dataset.k)));
   document.querySelectorAll('[data-dir]').forEach(b=>b.setAttribute('aria-pressed',cfg.dir.includes(b.dataset.dir)));
-  $('speed').value=cfg.speed;$('roundN').value=cfg.roundN;$('hints').checked=cfg.hints;$('autoNext').checked=cfg.autoNext;
-  buildAnswers();
+  $('speed').value=cfg.speed;$('roundN').value=cfg.roundN;$('hints').checked=cfg.hints;$('autoNext').checked=cfg.autoNext;$('focusPair').checked=cfg.focusPair;
+  buildAnswers();renderGate();
 }
 let flashT=0;function flash(t){$('fb').textContent=t;clearTimeout(flashT);}
 
@@ -268,7 +288,8 @@ let Q=null,round={n:0,right:0,streak:0,miss:{}},busy=false;
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 function positions(m){const r=[];STRINGS.forEach((o,si)=>{const f=m-o;if(f>=0&&f<=MAXF)r.push([si,f]);});return r;}
 function newQ(){
-  const k=rnd(cfg.iv),iv=BY[k],dir=rnd(cfg.dir);
+  const fp=cfg.focusPair?confusedPair():null;
+  const k=fp&&Math.random()<1/3?rnd(fp):rnd(cfg.iv),iv=BY[k],dir=rnd(cfg.dir);
   // 低音：選一個指板位置 (2~6 弦、0~9 格)，高音要在 1 弦 15 格以內
   let lo,lp;
   for(let tries=0;tries<50;tries++){
@@ -309,7 +330,9 @@ function refText(x,dir){return mine[x.k]||(dir==='down'?x.down:x.up);}
 function answer(k,btn){
   if(!Q||Q.done)return;
   const ok=k===Q.k,st=stats[Q.k]||(stats[Q.k]={r:0,t:0,c:{}});
-  if(!Q.wrong.length){st.t++;if(ok)st.r++;else st.c[k]=(st.c[k]||0)+1;LS.set('ivStats',stats);renderStats();}
+  if(!Q.wrong.length){st.t++;if(ok)st.r++;else st.c[k]=(st.c[k]||0)+1;LS.set('ivStats',stats);
+    const a=recent[stageKey()]||(recent[stageKey()]=[]);a.push(ok?1:0);while(a.length>GATE_N)a.shift();LS.set('ivRecent',recent);
+    renderStats();renderGate();}
   if(ok){
     Q.done=true;if(!Q.wrong.length){round.right++;round.streak++;}else round.streak=0;
     btn.classList.add('ok');$('answers').querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -339,23 +362,20 @@ function reveal(){
   drawBoard(Q);
 }
 function endRound(){
-  const N=+cfg.roundN,all=round.right===N;Q=null;buildAnswers();
+  const N=+cfg.roundN;Q=null;buildAnswers();
   $('replay').disabled=true;$('walk').disabled=true;$('next').disabled=true;$('cmp').hidden=true;$('start').textContent='▶ 再一輪';
   $('fb').innerHTML=`這輪 <b>${round.right} / ${N}</b> 一次就答對。`;
   const lv=$('lvl');lv.hidden=false;lv.innerHTML='';
   const miss=Object.entries(round.miss).sort((a,b)=>b[1]-a[1]);
-  if(all&&cfg.preset<PRESETS.length-2){
-    lv.innerHTML=`🎉 全對！可以進到下一階段：<b>${PRESETS[cfg.preset+1].name}</b> `;
-    const b=document.createElement('button');b.className='primary';b.textContent='進下一階段';
-    b.onclick=()=>{cfg.preset++;cfg.iv=PRESETS[cfg.preset].iv.slice();save();syncUI();resetRound();ask();};lv.appendChild(b);
-  }else if(all){lv.textContent='🎉 全對！可以把方向加上「下行」或「同時」，或把速度調快。';}
-  else{lv.textContent='再一輪，這階段 10 題全對再往下。'+(miss.length?'這輪最常錯：'+miss.map(([k,n])=>`${k}（${n} 次）`).join('、')+'，答錯時多用「▶ 你選的」比較。':'');}
+  const g=gateState();
+  lv.textContent=(g.pass?'🎉 這階段近 20 題已達 90%，可以用上面的「進下一階段」。':`再一輪：這階段近 ${GATE_N} 題答對 ${GATE_OK} 題（90%）就能往下。`)
+    +(miss.length?'這輪最常錯：'+miss.map(([k,n])=>`${k}（${n} 次）`).join('、')+'，答錯時多用「▶ 你選的」比較。':'');
   round={n:0,right:0,streak:0,miss:{}};
 }
 function resetRound(){round={n:0,right:0,streak:0,miss:{}};Q=null;hush();
   ['qn','right','streak'].forEach(i=>$(i).textContent='0');$('qt').textContent='';$('dirTxt').textContent='';
   $('replay').disabled=true;$('walk').disabled=true;$('next').disabled=true;$('cmp').hidden=true;$('lvl').hidden=true;
-  $('start').textContent='▶ 開始';$('fb').textContent='按「開始」出題。';buildAnswers();drawBoard(null);}
+  $('start').textContent='▶ 開始';$('fb').textContent='按「開始」出題。';buildAnswers();drawBoard(null);renderGate();}
 $('start').onclick=()=>{resetRound();ask();};
 $('replay').onclick=()=>{if(Q)playPair(Q.lo,Q.hi,Q.dir);};
 $('walk').onclick=()=>{if(Q)playWalk(Q.lo,Q.iv,Q.dir==='down'?'down':'up');};
@@ -397,6 +417,47 @@ function drawBoard(q){
   $('fbTxt').appendChild(p);
 }
 
+/* ---------- 進階門檻 (近 20 題 ≥ 90%) / 最常搞混的一對 ---------- */
+function stageKey(){return [...cfg.iv].sort((a,b)=>BY[a].n-BY[b].n).join(',');}
+function gateState(){const a=recent[stageKey()]||[],ok=a.reduce((x,y)=>x+y,0);return {a,ok,pass:a.length>=GATE_N&&ok>=GATE_OK};}
+// 目前階段裡互相聽錯次數 (兩個方向加總) 最多的一對，至少錯 2 次才算
+function confusedPair(){let best=null,bn=1;
+  cfg.iv.forEach(a=>cfg.iv.forEach(b=>{if(BY[a].n>=BY[b].n)return;
+    const n=((stats[a]&&stats[a].c[b])||0)+((stats[b]&&stats[b].c[a])||0);if(n>bn){bn=n;best=[a,b];}}));
+  return best;}
+function renderGate(){
+  const el=$('gate'),g=gateState();el.innerHTML='';el.classList.toggle('pass',g.pass);
+  const t=document.createElement('span');
+  t.textContent=g.a.length<GATE_N?`這階段近 ${g.a.length} 題答對 ${g.ok}（滿 ${GATE_N} 題、答對 ${GATE_OK} 題 = 90% 就能往下）`
+    :`這階段近 ${GATE_N} 題答對 ${g.ok}（${Math.round(g.ok/GATE_N*100)}%）`+(g.pass?'':`，還差 ${GATE_OK-g.ok} 題`);
+  el.appendChild(t);
+  const d=document.createElement('span');d.className='dots';d.setAttribute('aria-hidden','true');
+  for(let i=0;i<GATE_N;i++){const x=document.createElement('i');if(i<g.a.length)x.className=g.a[i]?'y':'n';d.appendChild(x);}
+  el.appendChild(d);
+  if(g.pass){const p=cfg.preset;
+    if(p<PRESETS.length-2&&PRESETS[p].iv){const b=document.createElement('button');b.className='primary';b.textContent=`🎉 進下一階段：${PRESETS[p+1].name}`;
+      b.onclick=()=>{cfg.preset++;cfg.iv=PRESETS[cfg.preset].iv.slice();save();syncUI();resetRound();ask();};el.appendChild(b);}
+    else{const s=document.createElement('span');s.className='good';s.textContent=p===PRESETS.length-2?'🎉 全部音程都過了！把方向加上「下行」「同時」，或速度調快。':'🎉 過了！可以自己再加一個音程。';el.appendChild(s);}}
+  const fp=cfg.focusPair&&confusedPair();
+  if(fp){const s=document.createElement('span');s.className='mono';s.style.color='var(--muted)';s.textContent=`加強：${fp[0]} ↔ ${fp[1]}`;el.appendChild(s);}
+}
+function renderMatrix(){
+  const tb=$('cm');tb.innerHTML='';
+  const ks=IV.map(x=>x.k).filter(k=>(stats[k]&&stats[k].t)||IV.some(y=>stats[y.k]&&stats[y.k].c[k]));
+  if(!ks.length){$('cmNote').textContent='還沒有紀錄';return;}
+  const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const hr=document.createElement('tr');hr.innerHTML='<th>題目 ＼ 答</th>'+ks.map(k=>`<th>${k}</th>`).join('');tb.appendChild(hr);
+  let worst=null;
+  ks.forEach(a=>{const st=stats[a]||{r:0,t:0,c:{}},tr=document.createElement('tr');tr.innerHTML=`<th>${a}</th>`;
+    ks.forEach(b=>{const n=a===b?st.r:(st.c[b]||0),td=document.createElement('td'),f=st.t?n/st.t:0;
+      td.textContent=n||'';td.title=`${BY[a].zh} 聽成 ${BY[b].zh}：${n} / ${st.t} 次`;
+      if(n){td.className=a===b?'d':'e';td.style.background=`color-mix(in srgb,${css(a===b?'--good':'--bad')} ${Math.round(25+75*f)}%,${css('--grid')})`;}
+      if(a!==b&&n&&(!worst||f>worst[2]))worst=[a,b,f,n,st.t];
+      tr.appendChild(td);});
+    tb.appendChild(tr);});
+  $('cmNote').textContent=worst?`最常搞混：${BY[worst[0]].zh} ${worst[0]} 聽成 ${BY[worst[1]].zh} ${worst[1]}（${worst[3]} / ${worst[4]} 次）。答錯時用「▶ 你選的」來回比較這兩個。`:'目前都答對 👍';
+}
+
 /* ---------- 正確率 / 參考歌表 ---------- */
 function renderStats(){
   const tb=$('stats');tb.innerHTML='';
@@ -406,8 +467,9 @@ function renderStats(){
     tr.innerHTML=`<td class="mono">${x.k} <small>${x.zh}</small></td><td class="mono"><span class="bar"><i style="width:${p}%"></i></span>${p}%（${s.r}/${s.t}）</td><td>${c?`${c[0]} ${BY[c[0]].zh}（${c[1]} 次）`:'—'}</td>`;
     tb.appendChild(tr);});
   if(!tb.children.length)tb.innerHTML='<tr><td colspan="3" style="color:var(--muted)">還沒有紀錄</td></tr>';
+  renderMatrix();
 }
-$('clearStats').onclick=()=>{if(!confirm('清除所有音程的正確率紀錄？'))return;stats={};LS.set('ivStats',stats);renderStats();};
+$('clearStats').onclick=()=>{if(!confirm('清除所有音程的正確率、混淆矩陣和進階紀錄？'))return;stats={};recent={};LS.set('ivStats',stats);LS.set('ivRecent',recent);renderStats();renderGate();};
 function renderRefs(){
   const tb=$('refs');tb.innerHTML='';
   IV.forEach(x=>{const tr=document.createElement('tr');
@@ -421,7 +483,7 @@ function renderRefs(){
     tb.appendChild(tr);});
 }
 syncUI();renderStats();renderRefs();drawBoard(null);
-window.__iv={spellPair,get Q(){return Q;},answer:k=>{const b=[...$('answers').children].find(b=>b.dataset.k===k);if(b)answer(k,b);},cfg};
+window.__iv={spellPair,confusedPair,gateState,get Q(){return Q;},answer:k=>{const b=[...$('answers').children].find(b=>b.dataset.k===k);if(b)answer(k,b);},cfg};
 })();
 </script>
 
