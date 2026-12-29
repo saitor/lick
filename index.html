@@ -1032,7 +1032,7 @@ function expected(spb,A=0,B=TOTAL){
   if(B-cur>=0.25)sil.push({t:T(cur),t2:T(B),beat:cur});
   return {att:M,pit,soft,sil};
 }
-function analyze(x,sr,spb,P,pre,A=0,B=TOTAL){
+function analyze(x,sr,spb,P,pre,A=0,B=TOTAL,live=false){   // live：測驗中即時判斷，只看一小段，不做「幾乎沒收到聲音」整段判定
   const {Lv,hop}=envelope(x,sr);
   const srt=Array.from(Lv).sort((a,b)=>a-b),floor=srt[Math.floor(srt.length*0.1)]||-120;
   // 麥克風模式：房間殘響讓前一個音還在響，能量上升不明顯；這種「弱起音」只拿來對應該彈的音，不算多出來的音
@@ -1051,7 +1051,7 @@ function analyze(x,sr,spb,P,pre,A=0,B=TOTAL){
   const pks=E.att.filter(a=>a.on).map(a=>a.on.pk).sort((a,b)=>a-b);
   const ref=pks.length?pks[Math.floor(pks.length/2)]:(srt[Math.floor(srt.length*0.95)]||0);
   const matched=pks.length/Math.max(1,E.att.filter(a=>!a.opt).length);
-  if(matched<0.3)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到吉他聲：手機靠近音箱一點、音箱開大聲一點，或重新校正延遲':'幾乎沒有收到吉他聲：檢查導線、INST 鍵、增益和輸入聲道'}],meanOff:0,silent:true};
+  if(matched<0.3&&!live)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到吉他聲：手機靠近音箱一點、音箱開大聲一點，或重新校正延遲':'幾乎沒有收到吉他聲：檢查導線、INST 鍵、增益和輸入聲道'}],meanOff:0,silent:true};
   ons.forEach((o,j)=>{if(used.has(j)||o.weak||o.t<-0.1||o.t>(B-A)*spb+0.25||o.pk<ref-P.extra)return;
     if(E.soft.some(([a,b])=>o.t>a-0.08&&o.t<b+0.08))return;
     if(E.att.some(a=>a.poly>1&&o.t>a.t-0.02&&o.t<a.t2+0.05))return;
@@ -1166,8 +1166,9 @@ function errMark(beat){const e=ERR_FOCUS,r=ERR_ROW;if(!e||!r||!layer||beat<r.fro
    對 = 綠色 ✓、漏彈 / 太早 / 太晚 / 音不準 = 紅色 Miss。比實際晚約 0.3～0.5 秒出現；每次彈完的正式判定 (下面的錯誤清單) 仍以 tmJudge 為準。 */
 function liveJudge(R,k,S,pos){
   if(!R.live||R.live.k!==k)R.live={k,map:new Map(),last:0};
-  const LV=R.live,now=ctx.currentTime;if(now-LV.last<0.25)return;LV.last=now;
-  const lat=TM.latency||0,cutT=Math.min(R.len+0.25,pos-0.3-lat);if(cutT<=0.05)return;
+  const LV=R.live,now=ctx.currentTime;if(now-LV.last<0.1)return;LV.last=now;
+  // 一個音過了「容許拖拍 0.15 秒 + 取音高 0.07 秒」就判，不等整整 0.25 拍 (舊版約慢 1 秒)
+  const lat=TM.latency||0,cutT=Math.min(R.len+0.25,pos-0.15-lat);if(cutT<=0.05)return;
   const cut=R.A+cutT/R.spb;
   let A2=Math.max(R.A,cut-1.5);
   V.forEach(v=>{if(inRange(v,R.A,R.B)&&v.n[0].t<A2&&v.end>A2&&v.n[0].t>=cut-4)A2=Math.max(R.A,v.n[0].t);});
@@ -1175,10 +1176,10 @@ function liveJudge(R,k,S,pos){
   const pend=[];
   V.forEach(v=>{if(!inRange(v,A2,B2))return;v.n.forEach((n,i)=>{if(n.tr||n.out||LV.map.has(n))return;
     if(!(i===0||n.k==='pick'||n.rp))return;            // 只標要撥弦的音 (搥 / 勾 / 滑過去的音不另外標)
-    const t2=(i===0&&n.k==='grace'&&v.n[1])?v.n[1].t:n.t;if(t2+0.25>cut)return;
+    const t2=(i===0&&n.k==='grace'&&v.n[1])?v.n[1].t:n.t;if((cut-t2)*R.spb<0.22)return;
     pend.push({n,t2,s:v.s,f:(i===0&&n.k==='grace'&&v.n[1])?v.n[1].f:n.f,ghost:(v.vel||1)<0.5});});});
   if(!pend.length)return;
-  let res;try{const lead=Math.min((A2-R.A)*R.spb,8),x=grab(S+(A2-R.A)*R.spb-TM.pre-lead+lat,S+cutT+0.25+lat);res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre+lead,A2,B2);/* 前面整段錄音當背景 (只判 A2～B2 的音)，噪音底才估得準 */}catch(e){return;}
+  let res;try{const lead=Math.min((A2-R.A)*R.spb,8),x=grab(S+(A2-R.A)*R.spb-TM.pre-lead+lat,S+cutT+0.08+lat);res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre+lead,A2,B2,true);/* 前面整段錄音當背景 (只判 A2～B2 的音)，噪音底才估得準 */}catch(e){return;}
   const at=performance.now();
   pend.forEach(p=>{const e=res.errs.find(e=>(e.type==='miss'||e.type==='time'||e.type==='pitch')&&(Math.abs(e.beat-p.t2)<0.03||Math.abs(e.beat-p.n.t)<0.03));
     let why=res.silent?'漏彈':e?(e.type==='time'?(e.msg.startsWith('搶')?'太早':'太晚'):e.type==='pitch'?'音不準':'漏彈'):null;

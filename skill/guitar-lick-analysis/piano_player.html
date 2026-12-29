@@ -931,7 +931,7 @@ function expected(spb,A=0,B=TOTAL){
   iv.forEach(([s,e])=>{if(s-cur>=0.25)sil.push({t:T(cur),t2:T(s),beat:cur});cur=Math.max(cur,e);});
   if(B-cur>=0.25)sil.push({t:T(cur),t2:T(B),beat:cur});
   return {att:M,pit,sil};}
-function analyze(x,sr,spb,Pz,pre,A=0,B=TOTAL){
+function analyze(x,sr,spb,Pz,pre,A=0,B=TOTAL,live=false){   // live：測驗中即時判斷，只看一小段，不做「幾乎沒收到聲音」整段判定
   const {Lv,hop}=envelope(x,sr);
   const srt=Array.from(Lv).sort((a,b)=>a-b),floor=srt[Math.floor(srt.length*0.1)]||-120;
   const ons=onsets(x,sr,Lv,hop,floor,true).map(o=>({t:o.t-pre,pk:o.pk,weak:o.weak}));
@@ -949,7 +949,7 @@ function analyze(x,sr,spb,Pz,pre,A=0,B=TOTAL){
   const pks=E.att.filter(a=>a.on).map(a=>a.on.pk).sort((a,b)=>a-b);
   const ref=pks.length?pks[Math.floor(pks.length/2)]:(srt[Math.floor(srt.length*0.95)]||0);
   const matched=pks.length/Math.max(1,E.att.filter(a=>!a.opt).length);
-  if(matched<0.3)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到琴聲：手機靠近電鋼琴喇叭、音量開大一點，或重新校正延遲':'幾乎沒有收到琴聲：檢查導線、輸入和聲道、電鋼琴音量'}],meanOff:0,silent:true};
+  if(matched<0.3&&!live)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到琴聲：手機靠近電鋼琴喇叭、音量開大一點，或重新校正延遲':'幾乎沒有收到琴聲：檢查導線、輸入和聲道、電鋼琴音量'}],meanOff:0,silent:true};
   ons.forEach((o,j)=>{if(used.has(j)||o.weak||o.t<-0.1||o.t>(B-A)*spb+0.25||o.pk<ref-Pz.extra)return;
     if(E.att.some(a=>(a.poly>1||a.t2-a.t>0.01)&&o.t>a.t-0.02&&o.t<a.t2+0.05))return;   // 和弦 / 倚音 + 主音
     errs.push({beat:A+o.t/spb,type:'extra',msg:'多出一個音（碰到旁邊的鍵或多按一下）'});});
@@ -1086,16 +1086,17 @@ $('tmErrs').addEventListener('click',ev=>{const bt=ev.target.closest('button[dat
    對 = 綠色 ✓、漏彈 / 按錯鍵 / 太早 / 太晚 = 紅色 Miss，畫在那個琴鍵上方。每次彈完的正式判定仍以 tmJudge 為準。 */
 function liveJudge(R,k,S,pos){
   if(!R.live||R.live.k!==k)R.live={k,map:new Map(),last:0};
-  const LV=R.live,now=ctx.currentTime;if(now-LV.last<0.25)return;LV.last=now;
-  const lat=TM.latency||0,midi=TM.mode==='midi',cutT=Math.min(R.len+0.25,pos-(midi?0.12:0.3)-(midi?0:lat));if(cutT<=0.05)return;
+  const LV=R.live,now=ctx.currentTime;if(now-LV.last<0.1)return;LV.last=now;
+  // 一個音過了「容許拖拍 0.15 秒 + 一點緩衝」就判，不等整整 0.25 拍 (舊版約慢 1 秒)
+  const lat=TM.latency||0,midi=TM.mode==='midi',cutT=Math.min(R.len+0.25,pos-(midi?0.05:0.15)-(midi?0:lat));if(cutT<=0.05)return;
   const cut=R.A+cutT/R.spb,A2=Math.max(R.A,cut-1.5),B2=Math.min(R.B,cut);if(B2-A2<0.05)return;
-  const pend=P.filter(n=>{if(LV.map.has(n)||!inRange(n,A2,B2))return false;const t2=n.g&&n.tgt?n.tgt.t:n.t;return t2+0.25<=cut;});
+  const pend=P.filter(n=>{if(LV.map.has(n)||!inRange(n,A2,B2))return false;const t2=n.g&&n.tgt?n.tgt.t:n.t;return (cut-t2)*R.spb>=(midi?0.17:0.22);});
   if(!pend.length)return;
   let res;try{
     if(midi){const S2=S+(A2-R.A)*R.spb;
       const evs=MID.ev.filter(e=>e.t-lat>=S2-0.1&&e.t-lat<=S+cutT+0.25).map(e=>({t:e.t-lat-S2,m:e.m,v:e.v,off:e.off!=null?e.off-lat-S2:null}));
       res=analyzeMidi(evs,R.spb,R.P,A2,B2);}
-    else{const lead=Math.min((A2-R.A)*R.spb,8),x=grab(S+(A2-R.A)*R.spb-TM.pre-lead+lat,S+cutT+0.25+lat);res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre+lead,A2,B2);}
+    else{const lead=Math.min((A2-R.A)*R.spb,8),x=grab(S+(A2-R.A)*R.spb-TM.pre-lead+lat,S+cutT+0.08+lat);res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre+lead,A2,B2,true);}
   }catch(e){return;}
   const at=performance.now();
   pend.forEach(n=>{const t2=n.g&&n.tgt?n.tgt.t:n.t;
