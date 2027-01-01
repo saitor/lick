@@ -98,6 +98,9 @@ td button{padding:4px 10px;font-size:.82rem;white-space:nowrap}
 .hwp{padding:8px}
 #hw{display:block;width:100%;height:clamp(270px,50vw,430px);border-radius:8px;background:#121822;touch-action:pan-y}
 .hwtip{margin:6px 4px 0;font-size:.8rem;color:var(--muted)}
+.diagTog{display:block;margin:10px 0 4px;font-size:.9rem;cursor:pointer}
+#diagSum{margin:6px 0;padding-left:1.2em;font-size:.9rem} #diagSum li{margin:3px 0}
+#diagWrap{border:1px solid var(--line);border-radius:8px}
 .hwbox{position:relative}
 .selfcam{position:absolute;top:8px;right:8px;z-index:2;max-height:72%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:8px;border:2px solid rgba(255,255,255,.4);box-shadow:0 2px 12px #000a;cursor:pointer}
 .selfcam.tl{right:auto;left:8px}
@@ -339,6 +342,12 @@ details.help b{color:var(--fg)}
     <div id="tmStreak"></div>
     <p id="tmMsg"></p>
     <ul id="tmErrs"></ul>
+    <label class="diagTog"><input type="checkbox" id="diagOn"> 🩺 診斷模式（每次彈完畫出收到的聲音、抓到的撥弦和應該撥的位置，幫你分辨是沒彈對、延遲還是收音問題）</label>
+    <div id="diag" hidden>
+      <ul id="diagSum"></ul>
+      <div class="scroll" id="diagWrap"><canvas id="diagCv" aria-label="診斷圖：收到的音量、抓到的撥弦、應該撥的位置"></canvas></div>
+      <p class="hwtip">圖怎麼看：灰藍色山形 = 收到的音量（越高越大聲）；<b style="color:var(--good)">綠色直線</b> = 應該撥的時間，淡綠底 = 容許範圍；<b style="color:#e8912d">橘色 ▼</b> = 程式聽到的撥弦（空心 = 很弱的撥弦）；下面的連線 = 對到的撥弦和偏差毫秒（綠 = 準、黃 = 超過容許）；<b style="color:var(--bad)">紅 ✕</b> = 沒對到（漏彈）；最下面是音高（✓ 或偏差音分）。</p>
+    </div>
     <div><h2 style="font-size:1.15rem">紀錄</h2><div id="tmHist"></div>
       <div class="row" style="margin-top:8px"><button id="tmCsv">匯出 CSV</button><button id="tmClear">清除紀錄</button><span class="mono2" id="tmStoreNote">紀錄存在這台電腦的瀏覽器裡</span></div></div>
   </section>
@@ -1053,6 +1062,7 @@ function analyze(x,sr,spb,P,pre,A=0,B=TOTAL,live=false){   // live：測驗中�
     const lo=a.t-Math.min(0.15,pv?(a.t-pv.t2)*0.5:0.15),hi=a.t2+Math.min(0.15,nx?(nx.t-a.t2)*0.5:0.15);
     let best=-1,bd=1e9;
     for(const wk of [false,true]){ons.forEach((o,j)=>{if(used.has(j)||!!o.weak!==wk||o.t<lo||o.t>hi)return;const d=o.t<a.t?a.t-o.t:o.t>a.t2?o.t-a.t2:0;if(d<bd){bd=d;best=j;}});if(best>=0)break;}
+    a.lo=lo;a.hi=hi;a.on=null;
     if(best<0){if(!a.opt)errs.push({beat:a.beat,type:'miss',msg:'漏彈，或撥弦沒有出聲'});return;}
     used.add(best);a.on=ons[best];
     const o=ons[best],dt=o.t<a.t?o.t-a.t:o.t>a.t2?o.t-a.t2:0;
@@ -1061,7 +1071,8 @@ function analyze(x,sr,spb,P,pre,A=0,B=TOTAL,live=false){   // live：測驗中�
   const pks=E.att.filter(a=>a.on).map(a=>a.on.pk).sort((a,b)=>a-b);
   const ref=pks.length?pks[Math.floor(pks.length/2)]:(srt[Math.floor(srt.length*0.95)]||0);
   const matched=pks.length/Math.max(1,E.att.filter(a=>!a.opt).length);
-  if(matched<0.3&&!live)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到吉他聲：手機靠近音箱一點、音箱開大聲一點，或重新校正延遲':'幾乎沒有收到吉他聲：檢查導線、INST 鍵、增益和輸入聲道'}],meanOff:0,silent:true};
+  const diag={Lv,hop,pre,floor,ons,att:E.att,pit:E.pit,tol:P.tol,spb,A,B};   // 🩺 診斷模式用
+  if(matched<0.3&&!live)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到吉他聲：手機靠近音箱一點、音箱開大聲一點，或重新校正延遲':'幾乎沒有收到吉他聲：檢查導線、INST 鍵、增益和輸入聲道'}],meanOff:0,silent:true,diag};
   ons.forEach((o,j)=>{if(used.has(j)||o.weak||o.t<-0.1||o.t>(B-A)*spb+0.25||o.pk<ref-P.extra)return;
     if(E.soft.some(([a,b])=>o.t>a-0.08&&o.t<b+0.08))return;
     if(E.att.some(a=>a.poly>1&&o.t>a.t-0.02&&o.t<a.t2+0.05))return;
@@ -1077,13 +1088,15 @@ function analyze(x,sr,spb,P,pre,A=0,B=TOTAL,live=false){   // live：測驗中�
     // 整個音的時值內每 20 ms 取一次 (最多 8 次)：滑音、搥勾要一點時間才到目標音，只要有幾次對就算對
     for(let t=t0+0.035;t+0.03<=t1&&cs.length<8;t+=0.02){const f=yin(x,Math.round((t+pre)*sr),sr);if(f>0)cs.push(cents(f,p.midi));}
     if(!cs.length)return;
+    {const q=cs.slice().sort((a,b)=>a-b);p.c=q[Math.floor(q.length/2)];}
     const tol=P.cents+(p.bend?15:0)+(p.vib?25:0)+(p.slide?30:0); // 滑音是慢慢滑到目標音，短的滑音常常還沒完全到位
-    if(cs.filter(c=>Math.abs(c)<=tol).length>=Math.min(2,cs.length))return;
+    p.tolC=tol;p.ok=cs.filter(c=>Math.abs(c)<=tol).length>=Math.min(2,cs.length);
+    if(p.ok)return;
     cs.sort((a,b)=>a-b);const c=cs[Math.floor(cs.length/2)];
     if(Math.abs(c)>tol)errs.push({beat:p.beat,type:'pitch',msg:Math.abs(c)>=70?`音彈錯：聽到 ${nm(Math.round(p.midi+c/100))}，應該是 ${nm(Math.round(p.midi))}`:`${p.bend?'推弦':'音高'}${c>0?'偏高':'偏低'} ${Math.abs(Math.round(c))} 音分`});});
   errs.sort((a,b)=>a.beat-b.beat);
   const offs=E.att.filter(a=>a.on).map(a=>a.on.t-a.t);
-  return {errs,meanOff:offs.length?offs.reduce((s,v)=>s+v,0)/offs.length:0};
+  return {errs,meanOff:offs.length?offs.reduce((s,v)=>s+v,0)/offs.length:0,diag};
 }
 /* ---- 測驗流程 ---- */
 // 麥克風收到的是房間的聲音：殘響讓止音慢一點、環境雜音多一點，所以放寬止音 6 dB、雜音 3 dB
@@ -1137,7 +1150,7 @@ function tmJudge(j){
   TM.lastTake={x,spb:R.spb,pre:TM.pre,A:R.A};const res=analyze(x,ctx.sampleRate,R.spb,R.P,TM.pre,R.A,R.B);
   R.attempts++;const ok=!res.errs.length;
   if(ok){R.streak++;R.clean++;R.best=Math.max(R.best,R.streak);}else R.streak=0;
-  drawStreak();showErrs(res);logAttempt(R,ok,res);
+  drawStreak();showErrs(res);logAttempt(R,ok,res);TM.lastRes=res;if($('diagOn').checked)drawDiag(res);
   if(R.beats&&R.streak>=R.target){
     if(R.si+1>=R.beats.length){tmMsg(`🎉 ${R.beats.length} 拍全部通過！♩${R.tempo}（共彈 ${R.attempts} 次）。可以取消「一拍一拍驗證」整段連起來試試。`,'ok');
       if(R.kind==='test')logSession(R,'PASS');tmStop(true);return;}
@@ -1163,6 +1176,84 @@ function showErrs(res){TM.lastErrs=res.errs;
     const t=el('text',{x:x-5,y:ty(1)-14,'font-size':13,'font-weight':700,fill:'var(--bad)'},errG);t.textContent='✕';});
 }
 function clearErrMarks(){if(errG)errG.innerHTML='';}
+
+/* ================= 🩺 診斷模式 =================
+   每次彈完：把這次的錄音音量、偵測到的撥弦 (起音)、應該撥的位置 / 容許範圍、對到的偏差和音高畫成一張圖，
+   並依數據猜最可能的原因 (收音太小 / 延遲沒校正 / 節奏不穩 / 多餘起音 / 音高)。資料來自 analyze() 回傳的 diag。 */
+function diagSummary(res){
+  const D=res.diag,out=[];if(!D)return out;
+  const lat=Math.round((TM.latency||0)*1000);
+  const peak=D.Lv.length?Math.max(...D.Lv):-120;
+  const att=D.att.filter(a=>!a.opt),hit=att.filter(a=>a.on),len=(D.B-D.A)*D.spb;
+  const ons=D.ons.filter(o=>!o.weak&&o.t>-0.1&&o.t<len+0.25);
+  const dts=hit.map(a=>{const o=a.on;return o.t<a.t?o.t-a.t:o.t>a.t2?o.t-a.t2:0;});
+  const mean=dts.length?dts.reduce((s,v)=>s+v,0)/dts.length:0,sd=dts.length>1?Math.sqrt(dts.reduce((s,v)=>s+(v-mean)**2,0)/(dts.length-1)):0;
+  const missed=a=>a&&!a.on&&!a.opt,attAt=p=>D.att.find(a=>Math.abs(a.t-p.t)<0.03);   // 漏彈的音量到的是前一個音的餘音，不算音高
+  const pit=D.pit.filter(p=>p.c!=null&&!missed(attAt(p))),pbad=pit.filter(p=>p.ok===false),nMiss=att.length-hit.length;
+  out.push(`📊 最大音量 <b>${peak.toFixed(0)} dBFS</b>（底噪 ${D.floor.toFixed(0)}）；應該撥 <b>${att.length}</b> 下，程式聽到 <b>${ons.length}</b> 下撥弦，對上 <b>${hit.length}</b> 下；`+
+    (dts.length?`時間平均${mean<0?'早':'晚'} <b>${Math.abs(Math.round(mean*1000))} ms</b>、忽早忽晚 ±${Math.round(sd*1000)} ms（容許 ±${Math.round(D.tol*1000)} ms，目前延遲校正 ${lat} ms）`:'沒有對上的撥弦')+'。');
+  const tips=[];
+  if(peak<-50)tips.push(`🔇 <b>收音太小</b>：最大只有 ${peak.toFixed(0)} dBFS（正常彈應該到 -30～-12）。檢查「聲道」（試試只選左或右，不要兩個混合）、介面增益 / USB 輸出音量、導線。`);
+  else if(att.length&&hit.length/att.length<0.5&&ons.length<att.length*0.6)tips.push('🎤 <b>聽到的撥弦比應該的少很多</b>：可能是收音小、效果器（噪音閘、壓縮、delay）把起音吃掉，或真的漏彈 / 撥太輕。按錯誤旁的「🎧 我彈的」聽聽看：聽得到吉他就跟我說是哪一句，可能是判斷錯誤。');
+  if(ons.length>att.length*1.6+2)tips.push('🌫️ <b>聽到很多多出來的撥弦</b>：破音、delay、殘響、雜音或沒止音的弦都會被當成撥弦。測驗時建議用 Clean 音色、關掉效果，不彈的弦用手掌 / 手指止音。');
+  if(nMiss&&!tips.length)tips.push(`❌ <b>${nMiss} 個音沒聽到撥弦</b>（圖上紅 ✕）：那附近的音量山形沒有新的起伏就是真的沒出聲；如果你確定有彈、也聽得到，按「🎧 我彈的」確認後跟我說是哪一句。`);
+  if(hit.length>=3&&Math.abs(mean)>=0.035&&sd<=0.03)tips.push(`⏱️ <b>每個音都差不多${mean<0?'早':'晚'} ${Math.abs(Math.round(mean*1000))} ms</b>：比較像<b>延遲沒校正好</b>，不是你彈不準。重新按「校正延遲」（現在 ${lat} ms，照這次看大約應該是 ${Math.max(0,lat+Math.round(mean*1000))} ms）。`);
+  else if(hit.length>=3&&sd>0.03)tips.push(`🥁 <b>時間忽早忽晚（±${Math.round(sd*1000)} ms）</b>：比較像節奏還不穩，不是延遲。放慢速度、開節拍器多練幾次。`);
+  if(pit.length>=3&&pbad.length>=pit.length*0.6)tips.push('🎯 <b>大部分音的音高都不對</b>：先用「調音器」檢查吉他有沒有調準；如果都差一樣多，可能是調音不是標準音高。');
+  else if(pbad.length)tips.push(`🎯 ${pbad.length} 個音音高不對（圖最下面紅字）：可能按錯格、按得不夠緊、推弦不到位。`);
+  if(!tips.length)tips.push(res.errs.length?'🔍 收音、延遲看起來都正常：錯誤應該是真的彈的問題，看圖找紅色的地方。':'✅ 這次收音、時間、音高都正常。');
+  return out.concat(tips);
+}
+const missed=a=>a&&!a.on&&!a.opt;
+function drawDiag(res){
+  const box=$('diag');box.hidden=false;const D=res&&res.diag;
+  if(!D){$('diagSum').innerHTML='<li>還沒有資料：按「練習」或「正式測驗」彈一次，彈完就會出現診斷圖。</li>';$('diagCv').width=0;return;}
+  $('diagSum').innerHTML=diagSummary(res).map(s=>`<li>${s}</li>`).join('');
+  const attAt=p=>D.att.find(a=>Math.abs(a.t-p.t)<0.03);
+  const cs=getComputedStyle(document.documentElement),cv=v=>cs.getPropertyValue(v).trim();
+  const fg=cv('--fg')||'#222',mu=cv('--muted')||'#888',good=cv('--good')||'#2a8a4a',bad=cv('--bad')||'#c8323c',line=cv('--line')||'#ccc',panel=cv('--panel')||'#fff',ON='#e8912d',WARN='#d9a400';
+  const len=(D.B-D.A)*D.spb,t0=-Math.min(D.pre,0.3),t1=len+0.4,wrap=$('diagWrap');
+  const pps=Math.max(240,(wrap.clientWidth-20)/(t1-t0)),W=Math.ceil((t1-t0)*pps)+20,H=240,dpr=window.devicePixelRatio||1;
+  const c=$('diagCv');c.width=W*dpr;c.height=H*dpr;c.style.width=W+'px';c.style.height=H+'px';
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=panel;g.fillRect(0,0,W,H);
+  const X=t=>10+(t-t0)*pps,yTop=34,yBot=150;
+  // 拍線 + 拍號
+  g.font='11px system-ui,sans-serif';g.textAlign='center';
+  for(let b=Math.ceil(D.A*4-1e-6)/4;b<=D.B+1e-6;b+=0.25){const t=(b-D.A)*D.spb,x=X(t),whole=Math.abs(b-Math.round(b))<1e-6;
+    g.strokeStyle=line;g.globalAlpha=whole?0.9:0.35;g.lineWidth=whole?1.2:0.8;g.beginPath();g.moveTo(x,yTop-6);g.lineTo(x,H-12);g.stroke();g.globalAlpha=1;
+    if(whole){g.fillStyle=mu;g.fillText(beatLabel(b),x,14);}}
+  // 音量包絡
+  const lo=D.floor-3,hi=Math.max(-6,...D.Lv),Y=db=>yBot-(Math.max(lo,Math.min(hi,db))-lo)/(hi-lo||1)*(yBot-yTop);
+  g.beginPath();g.moveTo(X(t0),yBot);
+  const k0=Math.max(0,Math.floor((t0+D.pre)/D.hop)),k1=Math.min(D.Lv.length-1,Math.ceil((t1+D.pre)/D.hop));
+  for(let k=k0;k<=k1;k++)g.lineTo(X(k*D.hop-D.pre),Y(D.Lv[k]));
+  g.lineTo(X(k1*D.hop-D.pre),yBot);g.closePath();g.fillStyle='rgba(110,140,180,.35)';g.fill();g.strokeStyle='rgba(110,140,180,.9)';g.lineWidth=1;g.stroke();
+  // 應該撥的位置 + 容許範圍
+  D.att.forEach(a=>{const lo2=a.lo??a.t-0.15,hi2=a.hi??a.t2+0.15;
+    g.fillStyle=good;g.globalAlpha=0.08;g.fillRect(X(lo2),yTop-6,X(hi2)-X(lo2),yBot-yTop+6);
+    g.globalAlpha=0.18;g.fillRect(X(a.t-D.tol),yTop-6,X(a.t2+D.tol)-X(a.t-D.tol),yBot-yTop+6);g.globalAlpha=1;
+    g.strokeStyle=good;g.lineWidth=2;g.setLineDash(a.opt?[3,3]:[]);g.beginPath();g.moveTo(X(a.t),yTop-6);g.lineTo(X(a.t),yBot);g.stroke();g.setLineDash([]);});
+  // 程式聽到的撥弦
+  D.ons.forEach(o=>{if(o.t<t0||o.t>t1)return;const x=X(o.t);g.strokeStyle=ON;g.globalAlpha=o.weak?0.5:0.9;g.lineWidth=1;g.beginPath();g.moveTo(x,yTop);g.lineTo(x,yBot);g.stroke();
+    g.beginPath();g.moveTo(x-5,yTop-8);g.lineTo(x+5,yTop-8);g.lineTo(x,yTop);g.closePath();if(o.weak){g.lineWidth=1.5;g.stroke();}else{g.fillStyle=ON;g.fill();}g.globalAlpha=1;});
+  // 對到的偏差 / 漏彈
+  g.font='bold 11px system-ui,sans-serif';
+  D.att.forEach(a=>{const y=yBot+18;
+    if(a.on){const o=a.on,dt=o.t<a.t?o.t-a.t:o.t>a.t2?o.t-a.t2:0,okT=Math.abs(dt)<=D.tol,col=okT?good:WARN;
+      g.strokeStyle=col;g.lineWidth=2.5;g.beginPath();g.moveTo(X(a.t),y);g.lineTo(X(o.t),y);g.stroke();
+      g.beginPath();g.arc(X(o.t),y,3.5,0,7);g.fillStyle=col;g.fill();
+      if(Math.abs(dt)>=0.01){g.fillStyle=col;g.fillText(`${dt<0?'−':'+'}${Math.abs(Math.round(dt*1000))}`,X(o.t),y+14);}}
+    else if(!a.opt){g.fillStyle=bad;g.font='bold 15px system-ui,sans-serif';g.fillText('✕',X(a.t),y+5);g.font='bold 11px system-ui,sans-serif';}});
+  // 音高
+  D.pit.forEach(p=>{if(p.c==null||missed(attAt(p)))return;const x=X(p.t+0.04),y=H-10;
+    if(p.ok!==false){g.fillStyle=good;g.fillText('✓',x,y);}else{g.fillStyle=bad;g.fillText(`${p.c>0?'+':'−'}${Math.abs(Math.round(p.c))}¢`,x,y);}});
+  g.textAlign='start';
+  // 捲到第一個錯誤附近
+  const e0=res.errs[0];if(e0){const x=X((e0.beat-D.A)*D.spb);wrap.scrollLeft=Math.max(0,x-wrap.clientWidth/3);}else wrap.scrollLeft=0;
+}
+{const cb=$('diagOn');try{cb.checked=localStorage.getItem('lickDiag')==='1';}catch(_){}
+  cb.onchange=()=>{try{localStorage.setItem('lickDiag',cb.checked?'1':'0');}catch(_){}if(cb.checked)drawDiag(TM.lastRes);else $('diag').hidden=true;};
+  if(cb.checked)drawDiag(null);}
 /* ---- 錯誤回放：示範 / 我彈的，指板同步動畫 + 紅圈 ---- */
 let ERR_FOCUS=null,ERR_ROW=null;
 function errRow(beat){for(const r of ROWS)if(!r.rest&&r.from<=beat+1e-6&&beat<r.to-1e-6)return r;const b=Math.max(0,Math.floor(beat));return {from:b,to:Math.min(TOTAL,b+1)};}
