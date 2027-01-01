@@ -743,7 +743,7 @@ function render(beat){
   let cur=-1;ROWS.forEach((r,i)=>{if(b>=Math.max(r.from,Math.floor(r.from+0.2))&&b<r.to-1e-6&&cur<0)cur=i;});
   if(cur!==lastRow){if(lastRow>=0&&$('r'+lastRow))$('r'+lastRow).classList.remove('on');if(cur>=0)$('r'+cur).classList.add('on');lastRow=cur;}
   ph.setAttribute('x1',tx(b));ph.setAttribute('x2',tx(b));
-  if(state){const w=$('tabwrap');const px=tx(b)*(tab.clientWidth/(tx(TOTAL)+30));if(px<w.scrollLeft+40||px>w.scrollLeft+w.clientWidth-80)w.scrollLeft=Math.max(0,px-120);}
+  if(state||TM.run){const w=$('tabwrap');const px=tx(b)*(tab.clientWidth/(tx(TOTAL)+30));if(px<w.scrollLeft+40||px>w.scrollLeft+w.clientWidth-80)w.scrollLeft=Math.max(0,px-120);}
 }
 
 /* ================= audio ================= */
