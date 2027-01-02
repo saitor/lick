@@ -1022,6 +1022,18 @@ function yin(x,start,sr){
   const a=cm[best-1],b=cm[best],c=cm[best+1],den=a-2*b+c,sh=den?0.5*(a-c)/den:0;
   return sr/(best+sh);
 }
+// 期待的音在不在：只在期待音高 ±0.6 半音內找 YIN 的谷底 (要在範圍中間、夠深)，回傳音分。
+// 前一個音還在響 (沒止音 / 殘響) 時，一般 YIN 會聽成兩個音的「共同低音」(例 G4 + C5 → 聽成 C)，這裡還認得出 G4
+function yinNear(x,start,sr,hz){
+  const W=1024,te=sr/hz,lo=Math.max(2,Math.floor(te/1.035)),hi=Math.ceil(te*1.035);
+  if(start<0||start+W+hi+2>=x.length)return null;
+  const cm=new Float32Array(hi+3);let run=0;cm[0]=1;
+  for(let tau=1;tau<=hi+1;tau++){let s=0;for(let j=0;j<W;j++){const v=x[start+j]-x[start+j+tau];s+=v*v;}run+=s;cm[tau]=run>0?s*tau/run:1;}
+  let b=lo;for(let k=lo+1;k<=hi;k++)if(cm[k]<cm[b])b=k;
+  if(b===lo||b===hi||cm[b]>0.6)return null;
+  const a=cm[b-1],c=cm[b+1],den=a-2*cm[b]+c,sh=den?0.5*(a-c)/den:0;
+  return 1200*Math.log2(sr/(b+sh)/hz);
+}
 function expected(spb,A=0,B=TOTAL){
   const att=[],pit=[],soft=[],sil=[],T=b=>(b-A)*spb,VV=V.filter(v=>inRange(v,A,B));
   VV.forEach(v=>{
@@ -1071,7 +1083,8 @@ function analyze(x,sr,spb,P,pre,A=0,B=TOTAL,live=false){   // live：測驗中�
   const pks=E.att.filter(a=>a.on).map(a=>a.on.pk).sort((a,b)=>a-b);
   const ref=pks.length?pks[Math.floor(pks.length/2)]:(srt[Math.floor(srt.length*0.95)]||0);
   const matched=pks.length/Math.max(1,E.att.filter(a=>!a.opt).length);
-  const diag={Lv,hop,pre,floor,ons,att:E.att,pit:E.pit,tol:P.tol,spb,A,B};   // 🩺 診斷模式用
+  let pkA=0;for(let i=0;i<x.length;i++){const a=x[i]<0?-x[i]:x[i];if(a>pkA)pkA=a;}
+  const diag={Lv,hop,pre,floor,ons,att:E.att,pit:E.pit,tol:P.tol,spb,A,B,peak:20*Math.log10(pkA+1e-9)};   // peak = 原始峰值 dBFS (跟電平表同單位；Lv 有先高通，會低 ~27 dB)   // 🩺 診斷模式用
   if(matched<0.3&&!live)return {errs:[{beat:A,type:'miss',msg:TM.micOn?'幾乎沒有收到吉他聲：手機靠近音箱一點、音箱開大聲一點，或重新校正延遲':'幾乎沒有收到吉他聲：檢查導線、INST 鍵、增益和輸入聲道'}],meanOff:0,silent:true,diag};
   ons.forEach((o,j)=>{if(used.has(j)||o.weak||o.t<-0.1||o.t>(B-A)*spb+0.25||o.pk<ref-P.extra)return;
     if(E.soft.some(([a,b])=>o.t>a-0.08&&o.t<b+0.08))return;
@@ -1085,15 +1098,23 @@ function analyze(x,sr,spb,P,pre,A=0,B=TOTAL,live=false){   // live：測驗中�
   const cents=(f,m)=>{let c=1200*Math.log2(f/hzm(m));const oc=Math.round(c/1200);if(Math.abs(oc)===1&&Math.abs(c-oc*1200)<80)c-=oc*1200;return c;};
   E.pit.forEach(p=>{let sh=0;for(const a of hit){if(a.t>p.t+0.02)break;sh=Math.max(-0.12,Math.min(0.12,a.on.t-a.t));}
     const t0=p.t+Math.max(0,sh),t1=p.t2+sh,cs=[];
+    const tol=P.cents+(p.bend?15:0)+(p.vib?25:0)+(p.slide?30:0); // 滑音是慢慢滑到目標音，短的滑音常常還沒完全到位
     // 整個音的時值內每 20 ms 取一次 (最多 8 次)：滑音、搥勾要一點時間才到目標音，只要有幾次對就算對
-    for(let t=t0+0.035;t+0.03<=t1&&cs.length<8;t+=0.02){const f=yin(x,Math.round((t+pre)*sr),sr);if(f>0)cs.push(cents(f,p.midi));}
+    // 一般 YIN 不對時再用 yinNear 看期待的音在不在 (別的弦還在響時 YIN 會聽成共同低音)
+    for(let t=t0+0.035;t+0.03<=t1&&cs.length<8;t+=0.02){const st=Math.round((t+pre)*sr),f=yin(x,st,sr);let c=f>0?cents(f,p.midi):null;
+      if(c==null||Math.abs(c)>tol){const cn=yinNear(x,st,sr,hzm(p.midi));if(cn!=null&&Math.abs(cn)<=tol)c=cn;}
+      if(c!=null)cs.push(c);}
     if(!cs.length)return;
     {const q=cs.slice().sort((a,b)=>a-b);p.c=q[Math.floor(q.length/2)];}
-    const tol=P.cents+(p.bend?15:0)+(p.vib?25:0)+(p.slide?30:0); // 滑音是慢慢滑到目標音，短的滑音常常還沒完全到位
     p.tolC=tol;p.ok=cs.filter(c=>Math.abs(c)<=tol).length>=Math.min(2,cs.length);
     if(p.ok)return;
     cs.sort((a,b)=>a-b);const c=cs[Math.floor(cs.length/2)];
-    if(Math.abs(c)>tol)errs.push({beat:p.beat,type:'pitch',msg:Math.abs(c)>=70?`音彈錯：聽到 ${nm(Math.round(p.midi+c/100))}，應該是 ${nm(Math.round(p.midi))}`:`${p.bend?'推弦':'音高'}${c>0?'偏高':'偏低'} ${Math.abs(Math.round(c))} 音分`});});
+    if(Math.abs(c)>tol){let msg;
+      if(Math.abs(c)>=70){const hm=Math.round(p.midi+c/100),pc=((hm%12)+12)%12;
+        const ring=E.pit.some(q=>q!==p&&q.t<p.t&&p.t-q.t<2*spb&&((Math.round(q.midi)%12)+12)%12===pc);
+        msg=`音彈錯：聽到 ${nm(hm)}，應該是 ${nm(Math.round(p.midi))}`+(ring?'（也可能是前面的音還在響：換弦時記得止音、效果器的殘響 / 延遲關掉）':'');}
+      else msg=`${p.bend?'推弦':'音高'}${c>0?'偏高':'偏低'} ${Math.abs(Math.round(c))} 音分`;
+      errs.push({beat:p.beat,type:'pitch',msg});}});
   errs.sort((a,b)=>a.beat-b.beat);
   const offs=E.att.filter(a=>a.on).map(a=>a.on.t-a.t);
   return {errs,meanOff:offs.length?offs.reduce((s,v)=>s+v,0)/offs.length:0,diag};
@@ -1183,17 +1204,17 @@ function clearErrMarks(){if(errG)errG.innerHTML='';}
 function diagSummary(res){
   const D=res.diag,out=[];if(!D)return out;
   const lat=Math.round((TM.latency||0)*1000);
-  const peak=D.Lv.length?Math.max(...D.Lv):-120;
+  const peak=D.peak!=null?D.peak:(D.Lv.length?Math.max(...D.Lv)+27:-120);   // 原始峰值，跟電平表同單位
   const att=D.att.filter(a=>!a.opt),hit=att.filter(a=>a.on),len=(D.B-D.A)*D.spb;
   const ons=D.ons.filter(o=>!o.weak&&o.t>-0.1&&o.t<len+0.25);
   const dts=hit.map(a=>{const o=a.on;return o.t<a.t?o.t-a.t:o.t>a.t2?o.t-a.t2:0;});
   const mean=dts.length?dts.reduce((s,v)=>s+v,0)/dts.length:0,sd=dts.length>1?Math.sqrt(dts.reduce((s,v)=>s+(v-mean)**2,0)/(dts.length-1)):0;
   const missed=a=>a&&!a.on&&!a.opt,attAt=p=>D.att.find(a=>Math.abs(a.t-p.t)<0.03);   // 漏彈的音量到的是前一個音的餘音，不算音高
   const pit=D.pit.filter(p=>p.c!=null&&!missed(attAt(p))),pbad=pit.filter(p=>p.ok===false),nMiss=att.length-hit.length;
-  out.push(`📊 最大音量 <b>${peak.toFixed(0)} dBFS</b>（底噪 ${D.floor.toFixed(0)}）；應該撥 <b>${att.length}</b> 下，程式聽到 <b>${ons.length}</b> 下撥弦，對上 <b>${hit.length}</b> 下；`+
+  out.push(`📊 最大音量 <b>${peak.toFixed(0)} dBFS</b>（比底噪高 ${(Math.max(...D.Lv)-D.floor).toFixed(0)} dB）；應該撥 <b>${att.length}</b> 下，程式聽到 <b>${ons.length}</b> 下撥弦，對上 <b>${hit.length}</b> 下；`+
     (dts.length?`時間平均${mean<0?'早':'晚'} <b>${Math.abs(Math.round(mean*1000))} ms</b>、忽早忽晚 ±${Math.round(sd*1000)} ms（容許 ±${Math.round(D.tol*1000)} ms，目前延遲校正 ${lat} ms）`:'沒有對上的撥弦')+'。');
   const tips=[];
-  if(peak<-50)tips.push(`🔇 <b>收音太小</b>：最大只有 ${peak.toFixed(0)} dBFS（正常彈應該到 -30～-12）。檢查「聲道」（試試只選左或右，不要兩個混合）、介面增益 / USB 輸出音量、導線。`);
+  if(peak<-40)tips.push(`🔇 <b>收音太小</b>：最大只有 ${peak.toFixed(0)} dBFS（用力彈應該到 -12～-6，看上面的電平表）。檢查「聲道」（試試只選左或右，不要兩個混合）、介面增益 / USB 輸出音量、導線。`);
   else if(att.length&&hit.length/att.length<0.5&&ons.length<att.length*0.6)tips.push('🎤 <b>聽到的撥弦比應該的少很多</b>：可能是收音小、效果器（噪音閘、壓縮、delay）把起音吃掉，或真的漏彈 / 撥太輕。按錯誤旁的「🎧 我彈的」聽聽看：聽得到吉他就跟我說是哪一句，可能是判斷錯誤。');
   if(ons.length>att.length*1.6+2)tips.push('🌫️ <b>聽到很多多出來的撥弦</b>：破音、delay、殘響、雜音或沒止音的弦都會被當成撥弦。測驗時建議用 Clean 音色、關掉效果，不彈的弦用手掌 / 手指止音。');
   if(nMiss&&!tips.length)tips.push(`❌ <b>${nMiss} 個音沒聽到撥弦</b>（圖上紅 ✕）：那附近的音量山形沒有新的起伏就是真的沒出聲；如果你確定有彈、也聽得到，按「🎧 我彈的」確認後跟我說是哪一句。`);
