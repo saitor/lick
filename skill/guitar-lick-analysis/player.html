@@ -171,6 +171,7 @@ details.help b{color:var(--fg)}
       <label><input type="checkbox" id="loop"> 循環</label>
       <label><input type="checkbox" id="click" checked> 節拍器</label>
       <label>音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
+      <label title="譜面、指板、遊戲畫面比節拍器早 100 ms：看到音符到線上就撥，剛好對上節拍 (人看到再動手大約要 0.1 秒)"><input type="checkbox" class="visLead"> 👀 畫面提前 100 ms</label>
       <label><input type="checkbox" id="countin" checked> 預備拍</label>
     </div>
     <div class="controls" id="audRow" hidden style="margin-top:10px">
@@ -310,6 +311,7 @@ details.help b{color:var(--fg)}
       <label><input type="checkbox" id="tmStep"> 一拍一拍驗證</label>
       <span class="mono2" id="tmRange"></span>
       <label>節拍器音量 <input type="range" class="clickVol" min="0.5" max="4" step="0.25" value="1" style="width:90px;vertical-align:middle" aria-label="節拍器音量"></label>
+      <label title="譜面、指板、遊戲畫面比節拍器早 100 ms：看到音符到線上就撥，剛好對上節拍 (人看到再動手大約要 0.1 秒)"><input type="checkbox" class="visLead"> 👀 畫面提前 100 ms</label>
       <span class="bpmbox"><span class="lbl">測驗速度</span>
         <button class="step" data-step="-5">−5</button><button class="step" data-step="-1">−1</button>
         <input type="number" class="bpmIn" id="tmBpm" min="30" max="300" inputmode="numeric" aria-label="測驗 BPM"><span class="mono2">BPM</span>
@@ -810,6 +812,9 @@ function schedVoice(v,at,spb){
   os.forEach(o=>{o.start(A(v.n[0].t)-0.001);o.stop(e+0.4);});
   nodes.push({amp,o:os,end:e+0.4});
 }
+// 👀 畫面提前：畫面 (譜面 / 指板 / 遊戲畫面) 用「現在 + VIS_LEAD」的時間畫，聲音、節拍器、判定都不變。兩個勾選框同步，存 lickVisLead
+let VIS_LEAD=0;try{VIS_LEAD=localStorage.getItem('lickVisLead')==='1'?0.1:0;}catch(e){}
+document.querySelectorAll('.visLead').forEach(c=>{c.checked=VIS_LEAD>0;c.onchange=()=>{VIS_LEAD=c.checked?0.1:0;document.querySelectorAll('.visLead').forEach(o=>{o.checked=c.checked;});try{localStorage.setItem('lickVisLead',c.checked?'1':'0');}catch(e){}};});
 let CLICK_VOL=1;try{CLICK_VOL=Math.min(4,Math.max(0.5,+(localStorage.getItem('lickClickVol')||1)||1));}catch(e){}
 document.querySelectorAll('.clickVol').forEach(r=>{r.value=CLICK_VOL;r.oninput=()=>{CLICK_VOL=+r.value;document.querySelectorAll('.clickVol').forEach(o=>{if(o!==r)o.value=r.value;});try{localStorage.setItem('lickClickVol',String(CLICK_VOL));}catch(e){}};});  // 節拍器音量 (兩個滑桿同步)
 let CLICK_HI=false,CLICK_DEST=null,CLICK_F=8500; // 麥克風模式測驗時用很高的「滴」聲，判定前會用低通濾掉
@@ -851,7 +856,8 @@ function play(from,to,loop,single){if(!single)ERR_FOCUS=null;
     if(now>=S.schedL&&S.schedL>S.playL)S.playL=S.schedL;
     if(!S.loop&&now>S.playL+S.len+0.15){render(from);$('play').textContent='▶ 播放';state=null;return;}
     nodes=nodes.filter(n=>n.end>now-0.5);
-    render(now<S.playL?from-0.001:from+(now-S.playL)/spb,from+(now-S.playL)/spb);raf=requestAnimationFrame(tick);
+    let vd=now+VIS_LEAD-S.playL;if(vd>=S.len)vd=S.loop?vd-S.len:S.len-0.001;   // 👀 畫面提前
+    render(vd<0?from-0.001:from+vd/spb,from+vd/spb);raf=requestAnimationFrame(tick);
   };
   raf=requestAnimationFrame(tick);
 }
@@ -1140,7 +1146,9 @@ function tmStart(kind,cont){
     const S=R.T0+Math.max(0,k)*per,pos=now-S;
     const real=now<R.T0?R.A-(R.T0-now)/R.spb:pos<R.len?R.A+pos/R.spb:R.A+(pos-per)/R.spb;   // 休息小節 = 下一次的預備拍：音符先落下來
     if(now>=R.T0&&k>=0&&pos<R.len+0.7)liveJudge(R,k,S,pos);
-    if(now<R.T0)render(R.A-0.001,real);else if(pos<R.len)render(R.A+pos/R.spb);else hwDraw(real);
+    {const vn=now+VIS_LEAD,vk=Math.floor((vn-R.T0)/per),vpos=vn-(R.T0+Math.max(0,vk)*per);   // 👀 畫面提前 (判定仍用 now)
+     const vreal=vn<R.T0?R.A-(R.T0-vn)/R.spb:vpos<R.len?R.A+vpos/R.spb:R.A+(vpos-per)/R.spb;
+     if(vn<R.T0)render(R.A-0.001,vreal);else if(vpos<R.len)render(R.A+vpos/R.spb);else hwDraw(vreal);}
     const stp=R.beats?`第 ${R.si+1} / ${R.beats.length} 拍（${beatLabel(R.A)}）· `:'';
     $('tmPhase').textContent=$('vnPhase').textContent=stp+(now<R.T0?'預備拍…':pos<R.len?`第 ${R.attempts+1} 次`:'休息一小節，準備下一次');
     if(now>R.T0+R.next*per+R.len+0.6){tmJudge(R.next);R.next++;}
