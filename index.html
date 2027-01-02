@@ -1214,6 +1214,7 @@ function diagSummary(res){
   out.push(`📊 最大音量 <b>${peak.toFixed(0)} dBFS</b>（比底噪高 ${(Math.max(...D.Lv)-D.floor).toFixed(0)} dB）；應該撥 <b>${att.length}</b> 下，程式聽到 <b>${ons.length}</b> 下撥弦，對上 <b>${hit.length}</b> 下；`+
     (dts.length?`時間平均${mean<0?'早':'晚'} <b>${Math.abs(Math.round(mean*1000))} ms</b>、忽早忽晚 ±${Math.round(sd*1000)} ms（容許 ±${Math.round(D.tol*1000)} ms，目前延遲校正 ${lat} ms）`:'沒有對上的撥弦')+'。');
   const tips=[];
+  if(peak>-1)tips.push(`📢 <b>收音太大／破音</b>：最大到 ${peak.toFixed(1)} dBFS，聲音頂到上限被削平，起音和音高都會判不準。把介面增益 / USB AUDIO 的 <b>IN</b> 調小，用力刷弦時電平表在 -12～-6、不要變紅。`);
   if(peak<-40)tips.push(`🔇 <b>收音太小</b>：最大只有 ${peak.toFixed(0)} dBFS（用力彈應該到 -12～-6，看上面的電平表）。檢查「聲道」（試試只選左或右，不要兩個混合）、介面增益 / USB 輸出音量、導線。`);
   else if(att.length&&hit.length/att.length<0.5&&ons.length<att.length*0.6)tips.push('🎤 <b>聽到的撥弦比應該的少很多</b>：可能是收音小、效果器（噪音閘、壓縮、delay）把起音吃掉，或真的漏彈 / 撥太輕。按錯誤旁的「🎧 我彈的」聽聽看：聽得到吉他就跟我說是哪一句，可能是判斷錯誤。');
   if(ons.length>att.length*1.6+2)tips.push('🌫️ <b>聽到很多多出來的撥弦</b>：破音、delay、殘響、雜音或沒止音的弦都會被當成撥弦。測驗時建議用 Clean 音色、關掉效果，不彈的弦用手掌 / 手指止音。');
